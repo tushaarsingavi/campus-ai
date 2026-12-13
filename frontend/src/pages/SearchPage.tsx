@@ -5,11 +5,10 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { PageHeader, EmptyState } from '../components/ui/PageState'
 import { Badge } from '../components/ui/Badge'
-import { Search, User, GraduationCap, FolderKanban, CalendarDays, FileText, ArrowUpRight, Loader2 } from 'lucide-react'
+import { Search, User, FolderKanban, CalendarDays, FileText, ArrowUpRight, Loader2 } from 'lucide-react'
 import { cn } from '../utils/cn'
 
 interface Student { id: number; name: string; branch: string; skills: string | null; availability: string | null }
-interface Alumni { id: number; name: string; branch: string; currentRole: string | null; currentCompany: string | null; skills: string | null }
 interface Project { id: number; name: string; domain: string; description: string }
 interface CampusEvent { id: number; title: string; type: string; eventDate: string }
 interface DocHit { id: number; documentId: number; documentTitle: string; content: string; section: string | null; similarity: number }
@@ -28,7 +27,6 @@ export default function SearchPage() {
   const [submitted, setSubmitted] = useState('')
 
   const students = useQuery({ queryKey: ['search-students'], queryFn: () => api.get<Student[]>('/students'), staleTime: 60_000 })
-  const alumni = useQuery({ queryKey: ['search-alumni'], queryFn: () => api.get<Alumni[]>('/alumni'), staleTime: 60_000 })
   const projects = useQuery({ queryKey: ['search-projects'], queryFn: () => api.get<Project[]>('/projects/mine'), staleTime: 60_000 })
   const events = useQuery({ queryKey: ['search-events'], queryFn: () => api.get<CampusEvent[]>('/events'), staleTime: 60_000 })
   const docs = useQuery({
@@ -40,13 +38,12 @@ export default function SearchPage() {
 
   const needle = q.trim().toLowerCase()
   const peopleS = (students.data ?? []).filter(s => match([s.name, s.branch, s.skills], needle))
-  const peopleA = (alumni.data ?? []).filter(a => match([a.name, a.branch, a.skills, a.currentRole, a.currentCompany], needle))
   const projF = (projects.data ?? []).filter(p => match([p.name, p.domain, p.description], needle))
   const evtF = (events.data ?? []).filter(e => match([e.title, e.type], needle))
-  const totalPeople = peopleS.length + peopleA.length
+  const totalPeople = peopleS.length
   const showAll = tab === 'All' && needle.length > 0
 
-  const loading = students.isLoading || alumni.isLoading
+  const loading = students.isLoading
 
   return (
     <PageContainer width="reading">
@@ -125,20 +122,6 @@ export default function SearchPage() {
                         <p className="text-caption text-ink-400 truncate">{s.branch}{s.skills ? ` · ${s.skills.split(',').slice(0, 3).join(', ')}` : ''}</p>
                       </div>
                       <Badge variant="default" size="sm"><User className="h-3 w-3 mr-0.5" />Student</Badge>
-                    </div>
-                  ))}
-                  {peopleA.slice(0, 5).map(a => (
-                    <div key={`a-${a.id}`} className="flex items-center gap-3 px-4 py-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-er-400 to-er-600 text-white font-display font-bold text-body-sm flex-shrink-0" aria-hidden="true">
-                        {a.name.charAt(0).toUpperCase()}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-body-sm text-ink-50 truncate">{a.name}</p>
-                        <p className="text-caption text-ink-400 truncate">
-                          {a.currentRole ? `${a.currentRole}${a.currentCompany ? ` @ ${a.currentCompany}` : ''}` : a.branch}
-                        </p>
-                      </div>
-                      <Badge variant="outline" size="sm"><GraduationCap className="h-3 w-3 mr-0.5" />Alumni</Badge>
                     </div>
                   ))}
                 </div>

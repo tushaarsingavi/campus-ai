@@ -2,7 +2,6 @@ package com.campusconnect.campus_ai.service;
 
 import com.campusconnect.campus_ai.entity.Event;
 import com.campusconnect.campus_ai.entity.Student;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.EventRepository;
 import com.campusconnect.campus_ai.repository.ReviewRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
@@ -21,7 +20,6 @@ class LookupServiceTest {
 
     private final StudentRepository studentRepository = mock(StudentRepository.class);
     private final EventRepository eventRepository = mock(EventRepository.class);
-    private final AlumniRepository alumniRepository = mock(AlumniRepository.class);
     private final SkillGraphService skillGraphService = mock(SkillGraphService.class);
     private final ReviewRepository reviewRepository = mock(ReviewRepository.class);
     private final ProjectToolService projectToolService = mock(ProjectToolService.class);
@@ -42,7 +40,6 @@ class LookupServiceTest {
     private final ChatHistoryService chatHistoryService = mock(ChatHistoryService.class);
     private final DocumentService documentService = mock(DocumentService.class);
     private final SearchService searchService = mock(SearchService.class);
-    private final RecruiterPostingService recruiterPostingService = mock(RecruiterPostingService.class);
     private final DashboardService dashboardService = mock(DashboardService.class);
 
     private LookupService lookupService;
@@ -51,13 +48,13 @@ class LookupServiceTest {
     void setUp() {
         when(studentRepository.findAll()).thenReturn(List.of());
         lookupService = new LookupService(
-                studentRepository, eventRepository, alumniRepository, skillGraphService,
+                studentRepository, eventRepository, skillGraphService,
                 reviewRepository, projectToolService, messageService, analyticsService,
                 notificationService, eventAttendanceService, projectInviteService,
                 teammateRequestService, followService, skillEndorsementService,
                 bookmarkService, profileService, activityService, moderationService,
                 mentorshipService, referralService, chatHistoryService, documentService,
-                searchService, recruiterPostingService, dashboardService);
+                searchService, dashboardService);
     }
 
     // Helper: create a Student with id set via reflection

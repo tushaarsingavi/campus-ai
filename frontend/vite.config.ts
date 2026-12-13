@@ -166,6 +166,10 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      '/team-requests': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
       '/project-invites': {
         target: 'http://localhost:8080',
         changeOrigin: true,

@@ -7,13 +7,12 @@ import { PageHeader, SkeletonCard } from '../components/ui/PageState'
 import { Badge } from '../components/ui/Badge'
 import {
   MessageSquare, Users, CalendarDays, FolderKanban,
-  Bell, Inbox, ArrowUpRight, Sparkles, GraduationCap,
+  Bell, Inbox, ArrowUpRight, Sparkles,
 } from 'lucide-react'
 
 interface FeedPost { id: number; authorName: string | null; content: string; likeCount: number; commentCount: number; createdAt: string | null }
 interface Project { id: number; name: string; domain: string; status: string; members: unknown[] }
 interface CampusEvent { id: number; title: string; type: string; eventDate: string; location?: string }
-interface Posting { id: number; title: string; company: string | null; status: string }
 interface Conversation { peerId: number; unreadCount: number }
 interface Notification { id: number; readFlag: boolean }
 
@@ -22,7 +21,6 @@ const QUICK = [
   { to: '/community', icon: Users, label: 'Community', hint: 'Join the wall', tint: 'bg-er-900 text-er-300 border border-white/10' },
   { to: '/projects', icon: FolderKanban, label: 'Projects', hint: 'Ship together', tint: 'bg-teal-500/12 text-teal-300 border border-teal-500/25' },
   { to: '/events', icon: CalendarDays, label: 'Events', hint: 'Show up', tint: 'bg-er-900 text-er-200 border border-er-500/25' },
-  { to: '/placement-training', icon: GraduationCap, label: 'Placements', hint: 'Careers & Roadmaps', tint: 'bg-emerald-500/12 text-emerald-300 border border-emerald-500/25' },
   { to: '/team-requests', icon: Users, label: 'Team Requests', hint: 'Find teammates', tint: 'bg-sky-500/12 text-sky-300 border border-sky-500/25' },
 ]
 
@@ -50,11 +48,10 @@ export default function HomePage() {
   const events = useQuery({ queryKey: ['home', 'events', account], queryFn: () => api.get<CampusEvent[]>('/events?upcoming=true'), enabled: !!account })
   const projects = useQuery({ queryKey: ['home', 'projects', account], queryFn: () => api.get<Project[]>('/projects/mine'), enabled: !!account })
   const feed = useQuery({ queryKey: ['home', 'feed', account], queryFn: () => api.get<FeedPost[]>('/community/feed?limit=3'), enabled: !!account })
-  const postings = useQuery({ queryKey: ['home', 'postings', account], queryFn: () => api.get<Posting[]>('/recruiter/postings?status=OPEN'), enabled: !!account })
 
   const unreadMsg = (inbox.data ?? []).reduce((s, c) => s + (c.unreadCount ?? 0), 0)
   const unreadNotif = (notifs.data ?? []).filter(n => !n.readFlag).length
-  const loading = inbox.isLoading && notifs.isLoading && events.isLoading
+  const loading = inbox.isLoading && notifs.isLoading && events.isLoading && projects.isLoading
 
   return (
     <PageContainer width="standard">
@@ -84,7 +81,6 @@ export default function HomePage() {
               {[
                 { v: projects.data?.length ?? '—', l: 'My projects' },
                 { v: events.data?.length ?? '—', l: 'Upcoming events' },
-                { v: postings.data?.length ?? '—', l: 'Open roles' },
               ].map(s => (
                 <div key={s.l}>
                   <p className="font-display font-bold text-[30px] leading-none tabular-nums">{s.v}</p>

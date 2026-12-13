@@ -25,14 +25,6 @@ final class TestAuth {
         as(UserRole.STUDENT, profileId);
     }
 
-    static void asAlumni(Long profileId) {
-        as(UserRole.ALUMNI, profileId);
-    }
-
-    static void asRecruiter(Long profileId) {
-        as(UserRole.RECRUITER, profileId);
-    }
-
     static void asAdmin() {
         as(UserRole.ADMIN, null);
     }

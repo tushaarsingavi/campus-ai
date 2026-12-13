@@ -1,11 +1,7 @@
 package com.campusconnect.campus_ai.service;
 
-import com.campusconnect.campus_ai.entity.Alumni;
-import com.campusconnect.campus_ai.entity.Recruiter;
 import com.campusconnect.campus_ai.entity.Student;
 import com.campusconnect.campus_ai.entity.enums.UserRole;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
-import com.campusconnect.campus_ai.repository.RecruiterRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 
@@ -17,23 +13,16 @@ import java.util.Map;
  * Resolves the acting user's identity and profile.
  *
  * Identity comes from the JWT principal ({@link AuthContext}) rather than the
- * retired {@code X-Demo-User} header. Student, Alumni and Recruiter rows live in
- * separate tables with independent auto-increment IDs, so the principal carries
- * both the role and the role-specific profile id.
+ * retired {@code X-Demo-User} header. Student profiles live in a separate table
+ * with independent auto-increment IDs.
  */
 @Service
 public class CurrentUserService {
 
     private final StudentRepository studentRepository;
-    private final AlumniRepository alumniRepository;
-    private final RecruiterRepository recruiterRepository;
 
-    public CurrentUserService(StudentRepository studentRepository,
-                              AlumniRepository alumniRepository,
-                              RecruiterRepository recruiterRepository) {
+    public CurrentUserService(StudentRepository studentRepository) {
         this.studentRepository = studentRepository;
-        this.alumniRepository = alumniRepository;
-        this.recruiterRepository = recruiterRepository;
     }
 
     /** Student entity for a student id; used by student-only flows. */
@@ -44,9 +33,7 @@ public class CurrentUserService {
     }
 
     /**
-     * Role-aware profile for the acting principal. Resolves against the table
-     * the principal's role names, so an alumni/recruiter login reads its own row
-     * instead of the student table.
+     * Role-aware profile for the acting principal.
      */
     public Map<String, Object> resolveProfile(CurrentUser cu) {
         UserRole profileRole = cu.role().profileRole();
@@ -71,29 +58,6 @@ public class CurrentUserService {
                 profile.put("githubUrl", s.getGithubUrl());
                 profile.put("linkedinUrl", s.getLinkedinUrl());
                 profile.put("availability", s.getAvailability());
-            }
-            case ALUMNI -> {
-                Alumni a = alumniRepository.findById(cu.actingId())
-                        .orElseThrow(() -> new IllegalArgumentException("Unknown user: " + cu.email()));
-                profile.put("name", a.getName());
-                profile.put("branch", a.getBranch());
-                profile.put("graduationYear", a.getGraduationYear());
-                profile.put("skills", a.getSkills());
-                profile.put("currentRole", a.getCurrentRole());
-                profile.put("currentCompany", a.getCurrentCompany());
-                profile.put("bio", a.getBio());
-                profile.put("linkedinUrl", a.getLinkedinUrl());
-                profile.put("availability", a.getAvailability());
-            }
-            case RECRUITER -> {
-                Recruiter r = recruiterRepository.findById(cu.actingId())
-                        .orElseThrow(() -> new IllegalArgumentException("Unknown user: " + cu.email()));
-                profile.put("name", r.getName());
-                profile.put("company", r.getCompany());
-                profile.put("roleTitle", r.getRole());
-                profile.put("email", r.getEmail());
-                profile.put("linkedinUrl", r.getLinkedinUrl());
-                profile.put("bio", r.getBio());
             }
             default -> throw new IllegalArgumentException("Unknown role: " + cu.role());
         }

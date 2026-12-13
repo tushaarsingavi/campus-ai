@@ -1,8 +1,6 @@
 package com.campusconnect.campus_ai.controller;
 
-import com.campusconnect.campus_ai.entity.Alumni;
 import com.campusconnect.campus_ai.entity.Roadmap;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.RoadmapRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +10,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -37,21 +34,14 @@ class RoadmapResourcesTest {
     private RoadmapRepository roadmapRepository;
 
     @MockitoBean
-    private AlumniRepository alumniRepository;
-
-    @MockitoBean
     private com.campusconnect.campus_ai.service.JwtService jwtService;
 
     @MockitoBean
     private com.campusconnect.campus_ai.repository.UserRepository userRepository;
 
     private Roadmap roadmapWith(String resourcesJson) {
-        Alumni a = new Alumni("Rahul Sharma", "CSE", 2022, "Java, Spring Boot",
-                "Senior Backend Engineer", "Google", "Built payment systems.",
-                "https://linkedin.com/in/rahulsharma", "MENTORING");
-
         Roadmap r = new Roadmap("Backend Developer Roadmap", "Backend Engineer",
-                "Start with Java basics, then Spring Boot.", a);
+                "Start with Java basics, then Spring Boot.", 3L);
         r.setResources(resourcesJson);
         return r;
     }
@@ -96,7 +86,6 @@ class RoadmapResourcesTest {
 
     @Test
     void createStoresValidResources() throws Exception {
-        when(alumniRepository.findById(3L)).thenReturn(Optional.of(roadmapWith(null).getAlumni()));
         when(roadmapRepository.save(any(Roadmap.class))).thenAnswer(inv -> inv.getArgument(0));
 
         String body = """

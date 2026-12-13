@@ -1,12 +1,8 @@
 package com.campusconnect.campus_ai.service;
 
-import com.campusconnect.campus_ai.entity.Alumni;
-import com.campusconnect.campus_ai.entity.Recruiter;
 import com.campusconnect.campus_ai.entity.Student;
 import com.campusconnect.campus_ai.entity.User;
 import com.campusconnect.campus_ai.entity.enums.UserRole;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
-import com.campusconnect.campus_ai.repository.RecruiterRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import com.campusconnect.campus_ai.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -34,20 +30,14 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
-    private final AlumniRepository alumniRepository;
-    private final RecruiterRepository recruiterRepository;
     private final JwtService jwtService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public AuthService(UserRepository userRepository,
                        StudentRepository studentRepository,
-                       AlumniRepository alumniRepository,
-                       RecruiterRepository recruiterRepository,
                        JwtService jwtService) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
-        this.alumniRepository = alumniRepository;
-        this.recruiterRepository = recruiterRepository;
         this.jwtService = jwtService;
     }
 
@@ -148,13 +138,7 @@ public class AuthService {
         if (role == UserRole.STUDENT) {
             return studentRepository.save(new Student(name, null, null, null, null, null, null, null, "AVAILABLE")).getId();
         }
-        if (role == UserRole.ALUMNI) {
-            return alumniRepository.save(new Alumni(name, null, null, null, null, null, null, null, "MENTORING")).getId();
-        }
-        if (role == UserRole.RECRUITER) {
-            return recruiterRepository.save(new Recruiter(name, null, null, email, null, null)).getId();
-        }
-        // ADMIN never reaches here (rejected above), but keep the signature total.
+        // ADMIN and RECRUITER never reach here (rejected above), but keep the signature total.
         return null;
     }
 

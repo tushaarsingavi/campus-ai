@@ -8,6 +8,7 @@ import SessionBootstrap from './components/SessionBootstrap'
 import { ChatProvider } from './hooks/useChat'
 import { onSessionReset } from './utils/identity'
 import { RequireAuth, RequireRole, RedirectIfSignedIn } from './components/RouteGuards'
+import { ToastProvider } from './components/ui/Toast'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -16,8 +17,6 @@ import ChatPage from './pages/ChatPage'
 import SearchPage from './pages/SearchPage'
 import SkillsGraphPage from './pages/SkillsGraphPage'
 import DashboardPage from './pages/DashboardPage'
-import AlumniDashboardPage from './pages/AlumniDashboardPage'
-import RecruiterDashboardPage from './pages/RecruiterDashboardPage'
 import DocumentsPage from './pages/DocumentsPage'
 import ProjectsPage from './pages/ProjectsPage'
 import EventsPage from './pages/EventsPage'
@@ -26,7 +25,6 @@ import PublicProfilePage from './pages/PublicProfilePage'
 import CommunityPage from './pages/CommunityPage'
 import MessagesPage from './pages/MessagesPage'
 import NotificationsPage from './pages/NotificationsPage'
-import RecruiterPage from './pages/RecruiterPage'
 import AdminPage from './pages/AdminPage'
 import AnalyticsPage from './pages/AnalyticsPage'
 import EvalPage from './pages/EvalPage'
@@ -34,7 +32,6 @@ import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import ConnectPage from './pages/ConnectPage'
 import TeamRequestsPage from './pages/TeamRequestsPage'
-import PlacementTrainingPage from './pages/PlacementTrainingPage'
 import './index.css'
 
 // The home dashboard is a read-only fan-out over data other pages mutate
@@ -84,12 +81,13 @@ onSessionReset(() => {
 function App() {
   return (
     <ErrorBoundary>
-      <ConnectionGuard>
-        <SessionBootstrap>
-          <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <ConnectionGuard>
+          <SessionBootstrap>
             <ChatProvider>
-              <BrowserRouter>
-          <Routes>
+              <ToastProvider>
+                <BrowserRouter>
+                  <Routes>
             {/* Public. The landing page is the front door; /login is the way in. */}
             <Route path="/" element={<LandingPage />} />
             <Route element={<RedirectIfSignedIn />}>
@@ -120,30 +118,17 @@ function App() {
 
                 {/* Redundant standalone routes now live inside their hubs.
                     Keep the old paths working by redirecting rather than 404ing. */}
-                <Route path="/mentorship" element={<Navigate to="/connect?tab=mentorship" replace />} />
-                <Route path="/roadmaps" element={<Navigate to="/placement-training?tab=roadmaps" replace />} />
+                <Route path="/roadmaps" element={<Navigate to="/connect" replace />} />
                 <Route path="/reviews" element={<Navigate to="/community" replace />} />
-                <Route path="/referrals" element={<Navigate to="/placement-training" replace />} />
+                <Route path="/referrals" element={<Navigate to="/connect" replace />} />
 
                 {/* Role-specific destinations. The guard redirects the wrong
                     role to its own dashboard rather than showing it 403s. */}
-                <Route element={<RequireRole allow={['student', 'alumni', 'recruiter']} />}>
+                <Route element={<RequireRole allow={['student']} />}>
                   <Route path="/connect" element={<ConnectPage />} />
                   <Route path="/team-requests" element={<TeamRequestsPage />} />
-                  <Route path="/placement-training" element={<PlacementTrainingPage />} />
-                </Route>
-                <Route element={<RequireRole allow={['student']} />}>
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/skills-graph" element={<SkillsGraphPage />} />
-                </Route>
-                <Route element={<RequireRole allow={['alumni']} />}>
-                  <Route path="/dashboard/alumni" element={<AlumniDashboardPage />} />
-                </Route>
-                <Route element={<RequireRole allow={['recruiter']} />}>
-                  <Route path="/dashboard/recruiter" element={<RecruiterDashboardPage />} />
-                </Route>
-                <Route element={<RequireRole allow={['student', 'alumni']} />}>
-                  <Route path="/recruiter" element={<RecruiterPage />} />
                 </Route>
                 {/* Admin-only. The backend enforces this too (role-gated matchers);
                     the guard just keeps a non-admin off a screen of 403s.
@@ -165,10 +150,11 @@ function App() {
               guarded by the compile-time flag rather than a runtime check. */}
           {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
         </BrowserRouter>
-        </ChatProvider>
+              </ToastProvider>
+            </ChatProvider>
+          </SessionBootstrap>
+        </ConnectionGuard>
       </QueryClientProvider>
-      </SessionBootstrap>
-      </ConnectionGuard>
     </ErrorBoundary>
   )
 }

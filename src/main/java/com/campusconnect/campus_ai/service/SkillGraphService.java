@@ -1,11 +1,9 @@
 package com.campusconnect.campus_ai.service;
 
-import com.campusconnect.campus_ai.entity.Alumni;
 import com.campusconnect.campus_ai.entity.Skill;
 import com.campusconnect.campus_ai.entity.SkillAlias;
 import com.campusconnect.campus_ai.entity.SkillCoOccurrence;
 import com.campusconnect.campus_ai.entity.Student;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.SkillAliasRepository;
 import com.campusconnect.campus_ai.repository.SkillCoOccurrenceRepository;
 import com.campusconnect.campus_ai.repository.SkillRepository;
@@ -22,7 +20,6 @@ public class SkillGraphService {
     private final SkillAliasRepository aliasRepository;
     private final SkillCoOccurrenceRepository coOccurrenceRepository;
     private final StudentRepository studentRepository;
-    private final AlumniRepository alumniRepository;
 
     // Known aliases mapping (lowercase alias -> canonical name)
     private static final Map<String, String> BUILTIN_ALIASES = Map.ofEntries(
@@ -64,13 +61,11 @@ public class SkillGraphService {
     public SkillGraphService(SkillRepository skillRepository,
                               SkillAliasRepository aliasRepository,
                               SkillCoOccurrenceRepository coOccurrenceRepository,
-                              StudentRepository studentRepository,
-                              AlumniRepository alumniRepository) {
+                              StudentRepository studentRepository) {
         this.skillRepository = skillRepository;
         this.aliasRepository = aliasRepository;
         this.coOccurrenceRepository = coOccurrenceRepository;
         this.studentRepository = studentRepository;
-        this.alumniRepository = alumniRepository;
     }
 
     // ——— Normalization ———
@@ -133,24 +128,17 @@ public class SkillGraphService {
     // ——— Graph building from profiles ———
 
     /**
-     * Rebuild the entire skill graph from current Student and Alumni profiles.
+     * Rebuild the entire skill graph from current Student profiles.
      * Clears existing co-occurrences and aliases (keeps built-in aliases in code only).
      * Creates canonical Skill rows, then counts co-occurrences per profile.
      */
     public void rebuildFromProfiles() {
-        // 1. Collect all unique raw skills from students + alumni
+        // 1. Collect all unique raw skills from students
         Map<String, Integer> rawSkillCounts = new HashMap<>();
         List<Set<String>> profileSkills = new ArrayList<>();
 
         for (Student s : studentRepository.findAll()) {
             Set<String> normalized = new LinkedHashSet<>(normalizeCsv(s.getSkills()));
-            profileSkills.add(normalized);
-            for (String sk : normalized) {
-                rawSkillCounts.put(sk, rawSkillCounts.getOrDefault(sk, 0) + 1);
-            }
-        }
-        for (Alumni a : alumniRepository.findAll()) {
-            Set<String> normalized = new LinkedHashSet<>(normalizeCsv(a.getSkills()));
             profileSkills.add(normalized);
             for (String sk : normalized) {
                 rawSkillCounts.put(sk, rawSkillCounts.getOrDefault(sk, 0) + 1);
@@ -253,11 +241,6 @@ public class SkillGraphService {
                 skillCounts.merge(sk, 1L, Long::sum);
             }
         }
-        for (Alumni a : alumniRepository.findAll()) {
-            for (String sk : normalizeCsv(a.getSkills())) {
-                skillCounts.merge(sk, 1L, Long::sum);
-            }
-        }
         List<Map<String, Object>> topSkills = new ArrayList<>();
         skillCounts.entrySet().stream()
                 .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
@@ -317,7 +300,7 @@ public class SkillGraphService {
         dash.put("categoryDistribution", categoryDist);
         dash.put("skillsToGrow", toGrow);
         dash.put("totalSkills", allSkills.size());
-        dash.put("totalProfiles", studentRepository.findAll().size() + alumniRepository.findAll().size());
+        dash.put("totalProfiles", studentRepository.findAll().size());
         return dash;
     }
 
@@ -343,8 +326,6 @@ public class SkillGraphService {
         var related = getRelatedSkills(canonical, 8);
         long studentCount = studentRepository.findAll().stream()
                 .filter(s -> hasSkillAliasAwareLocal(s.getSkills(), canonical)).count();
-        long alumniCount = alumniRepository.findAll().stream()
-                .filter(a -> hasSkillAliasAwareLocal(a.getSkills(), canonical)).count();
         Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("query", raw.trim());
         m.put("canonical", canonical);
@@ -352,8 +333,7 @@ public class SkillGraphService {
         m.put("aliases", aliases.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList());
         m.put("related", related.stream().map(r -> Map.of("skill", r.skillName(), "count", r.count())).toList());
         m.put("studentCount", studentCount);
-        m.put("alumniCount", alumniCount);
-        m.put("profileCount", studentCount + alumniCount);
+        m.put("profileCount", studentCount);
         return m;
     }
 
@@ -379,7 +359,7 @@ public class SkillGraphService {
         return false;
     }
 
-    // ——— Helpers ———
+    // ——— Helpers ——
 
 
     private String inferCategory(String skillName) {

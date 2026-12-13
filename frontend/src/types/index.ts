@@ -14,18 +14,6 @@ export interface Student {
   suspended: boolean
 }
 
-export interface Alumni {
-  id: number
-  name: string
-  branch: string
-  graduationYear: number
-  skills: string
-  currentRole: string
-  currentCompany: string
-  bio: string
-  linkedinUrl: string
-  availability: string
-}
 
 export interface Document {
   id: number
@@ -161,34 +149,12 @@ export interface Bookmark {
   createdAt: string
 }
 
-export interface RecruiterPosting {
-  id: number
-  recruiterId: number
-  recruiterName: string
-  company: string
-  title: string
-  description: string
-  requiredSkills: string
-  status: 'OPEN' | 'CLOSED'
-  createdAt: string
-  applicantCount: number
-}
-
-export interface PostingApplication {
-  id: number
-  postingId: number
-  studentId: number
-  studentName: string
-  status: 'APPLIED' | 'SHORTLISTED' | 'REJECTED'
-  createdAt: string
-}
 
 export interface MentorshipRequest {
   id: number
   studentId: number
   studentName: string
   alumniId: number
-  alumniName: string
   message: string
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED'
   createdAt: string
@@ -215,7 +181,7 @@ export interface Conversation {
 
 /** Clickable profile/event/project/document card returned with an answer. */
 export interface EntityCard {
-  type: 'student' | 'event' | 'project' | 'document' | 'roadmap' | 'alumni'
+  type: 'student' | 'event' | 'project' | 'document' | 'roadmap'
   id: number
   title: string
   subtitle: string

@@ -29,18 +29,16 @@ public class Roadmap {
     @Column(columnDefinition = "TEXT")
     private String resources;
 
-    @ManyToOne
-    @JoinColumn(name = "alumni_id")
-    @JsonIgnore
-    private Alumni alumni;
+    @Column(name = "alumni_id")
+    private Long alumniId;
 
     public Roadmap() {}
 
-    public Roadmap(String title, String targetRole, String description, Alumni alumni) {
+    public Roadmap(String title, String targetRole, String description, Long alumniId) {
         this.title = title;
         this.targetRole = targetRole;
         this.description = description;
-        this.alumni = alumni;
+        this.alumniId = alumniId;
     }
 
     public Long getId() { return id; }
@@ -48,11 +46,11 @@ public class Roadmap {
     public String getTargetRole() { return targetRole; }
     public String getDescription() { return description; }
     public String getResources() { return resources; }
-    public Alumni getAlumni() { return alumni; }
+    public Long getAlumniId() { return alumniId; }
 
     public void setTitle(String title) { this.title = title; }
     public void setTargetRole(String targetRole) { this.targetRole = targetRole; }
     public void setDescription(String description) { this.description = description; }
     public void setResources(String resources) { this.resources = resources; }
-    public void setAlumni(Alumni alumni) { this.alumni = alumni; }
+    public void setAlumniId(Long alumniId) { this.alumniId = alumniId; }
 }

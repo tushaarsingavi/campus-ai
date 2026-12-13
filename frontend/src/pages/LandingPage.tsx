@@ -6,7 +6,6 @@ import PeerMatchDemo from '../components/landing/PeerMatchDemo'
 import {
   Sparkles,
   ArrowRight,
-  Users,
   CalendarDays,
   FolderKanban,
   GraduationCap,
@@ -117,17 +116,6 @@ const AUDIENCES: {
       'Find peers in your domain and interest area',
       'Build a profile that gets you picked',
       'Keep every team and event in one feed',
-    ],
-  },
-  {
-    icon: Users,
-    role: 'Alumni',
-    line: 'Stay reachable to the campus you came from.',
-    points: [
-      'Mentor students in your field',
-      'Share the roadmap you wish you had',
-      'Open referrals where you work',
-      'Keep a line to your own batch',
     ],
   },
   {

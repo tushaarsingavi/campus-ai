@@ -87,44 +87,12 @@ public class ReferralController {
         return referralService.withdraw(id, studentId);
     }
 
-    /** POST /referrals/{id}/alumni-respond {alumniId, action} — alumni-side demo without a signed-in user */
-    @PostMapping("/referrals/{id}/alumni-respond")
-    public ReferralService.ReferralDto alumniRespond(
-            @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
-        Long alumniId = null;
-        if (body != null) {
-            Object alumniIdObj = body.get("alumniId");
-            if (alumniIdObj instanceof Number) {
-                alumniId = ((Number) alumniIdObj).longValue();
-            } else if (alumniIdObj instanceof String) {
-                try {
-                    alumniId = Long.valueOf((String) alumniIdObj);
-                } catch (NumberFormatException ignored) {}
-            }
-        }
-        if (alumniId == null) throw new IllegalArgumentException("alumniId required");
-        String action = "ACCEPT";
-        if (body != null && body.get("action") instanceof String) {
-            action = (String) body.get("action");
-        }
-        return referralService.alumniRespond(id, alumniId, action);
-    }
-
     /** GET /referrals/my?status=PENDING */
     @GetMapping("/referrals/my")
     public List<ReferralService.ReferralDto> myRequests(
             @RequestParam(required = false) String status) {
         Long studentId = AuthContext.id();
         return referralService.getMyRequests(studentId, status);
-    }
-
-    /** GET /referrals/alumni/{alumniId}?status=PENDING */
-    @GetMapping("/referrals/alumni/{alumniId}")
-    public List<ReferralService.ReferralDto> forAlumni(
-            @PathVariable Long alumniId,
-            @RequestParam(required = false) String status) {
-        return referralService.getForAlumni(alumniId, status);
     }
 
     private Long toLong(Object v) {

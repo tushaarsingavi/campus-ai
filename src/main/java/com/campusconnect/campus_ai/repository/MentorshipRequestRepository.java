@@ -13,8 +13,4 @@ public interface MentorshipRequestRepository extends JpaRepository<MentorshipReq
     List<MentorshipRequest> findByStudentIdOrderByCreatedAtDesc(Long studentId);
 
     List<MentorshipRequest> findByStudentIdAndStatusOrderByCreatedAtDesc(Long studentId, String status);
-
-    List<MentorshipRequest> findByAlumniIdOrderByCreatedAtDesc(Long alumniId);
-
-    List<MentorshipRequest> findByAlumniIdAndStatusOrderByCreatedAtDesc(Long alumniId, String status);
 }

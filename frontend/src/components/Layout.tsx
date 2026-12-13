@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
@@ -7,6 +7,7 @@ import { useSession, resetSession, ROLE_LABELS, type Role } from '../utils/ident
 import { navGroupsForRole, breadcrumbFor, type NavItem } from '../config/navigation'
 import { LogOut, Menu, X, ChevronDown, Sparkles, Bell, Inbox, User as UserIcon, Settings as SettingsIcon } from 'lucide-react'
 import ChatWidget from './ChatWidget'
+import { useToast } from './ui/Toast'
 
 function useBadge(kind: string | null, account: string | null): number | null {
   // Scoped to the account even though the cache is cleared on switch: a key
@@ -204,6 +205,78 @@ function Layout() {
   // leaving the previous account's identity on screen.
   const session = useSession()
   const identity = session ? { name: session.name, role: session.role } : null
+  const { toast } = useToast()
+
+  // Track seen notification IDs to avoid duplicate toasts
+  const seenNotificationIds = useRef<Set<number>>(new Set())
+  const isFirstPoll = useRef(true)
+
+  // Poll for new notifications and show toasts
+  useEffect(() => {
+    if (!session?.userId) return
+
+    let mounted = true
+
+    async function checkNotifications() {
+      try {
+        if (!mounted) return
+
+        // On first poll, just populate the seen set without toasting
+        if (isFirstPoll.current) {
+          // Fetch full list to get IDs
+          const list = await api.get<Array<{ id: number }>>('/notifications?unreadOnly=true&limit=100')
+          if (mounted) {
+            list.forEach(n => seenNotificationIds.current.add(n.id))
+            isFirstPoll.current = false
+          }
+          return
+        }
+
+        // Fetch unread notifications to find new ones
+        const notifications = await api.get<Array<{ id: number; title: string; body: string | null; refType: string | null; refId: number | null; type: string }>>('/notifications?unreadOnly=true&limit=20')
+        if (!mounted) return
+
+        for (const n of notifications) {
+          if (!seenNotificationIds.current.has(n.id)) {
+            seenNotificationIds.current.add(n.id)
+
+            // Show toast for new notification
+            const isTeamRelated = n.type?.includes('TEAM') || n.refType === 'TEAM_REQUEST'
+            const variant = isTeamRelated ? 'info' : 'success'
+
+            toast({
+              title: n.title,
+              description: n.body ?? undefined,
+              variant,
+              duration: 6000,
+              action: n.refType && n.refId ? {
+                label: 'View',
+                onClick: () => {
+                  if (n.refType === 'TEAM_REQUEST') {
+                    navigate(`/team-requests`)
+                  }
+                  // Add other refType handlers as needed
+                }
+              } : undefined
+            })
+          }
+        }
+      } catch {
+        // Silently ignore - the badge polling will also fail and show its own error state
+      }
+    }
+
+    // Initial check
+    checkNotifications()
+
+    // Poll every 30 seconds (more frequent than badge's 60s for faster toast)
+    const interval = setInterval(checkNotifications, 30_000)
+
+    return () => {
+      mounted = false
+      clearInterval(interval)
+    }
+  }, [session?.userId, toast, navigate])
 
   // Close the mobile drawer whenever the route changes.
   const [lastPath, setLastPath] = useState(location.pathname)

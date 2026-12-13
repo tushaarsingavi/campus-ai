@@ -8,10 +8,8 @@ import {
   AlertTriangle,
   Loader2,
   Lock,
-  Users,
   ShieldCheck,
   GraduationCap,
-  Briefcase,
   Eye,
   EyeOff,
 } from 'lucide-react'
@@ -27,10 +25,8 @@ const CTA =
 const FIELD =
   'w-full rounded-xl border border-er-700/60 bg-er-900 px-4 py-2.5 text-body-sm text-ink-50 placeholder:text-ink-500 transition-colors focus:border-er-500 focus:outline-none focus:ring-2 focus:ring-er-500/40'
 
-const SIGNUP_ROLES: { value: Role; label: string; icon: typeof Users; hint: string }[] = [
+const SIGNUP_ROLES: { value: Role; label: string; icon: typeof GraduationCap; hint: string }[] = [
   { value: 'student', label: 'Student', icon: GraduationCap, hint: 'Find teammates and projects' },
-  { value: 'alumni', label: 'Alumni', icon: Users, hint: 'Mentor and refer' },
-  { value: 'recruiter', label: 'Recruiter', icon: Briefcase, hint: 'Post roles and shortlist' },
 ]
 
 type Session = {

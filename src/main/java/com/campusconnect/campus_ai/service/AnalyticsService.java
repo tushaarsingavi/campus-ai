@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 public class AnalyticsService {
 
     private final StudentRepository studentRepository;
-    private final AlumniRepository alumniRepository;
     private final ProjectRepository projectRepository;
     private final DocumentRepository documentRepository;
     private final DocumentChunkRepository chunkRepository;
@@ -27,7 +26,6 @@ public class AnalyticsService {
     private final SkillGraphService skillGraphService;
 
     public AnalyticsService(StudentRepository studentRepository,
-                            AlumniRepository alumniRepository,
                             ProjectRepository projectRepository,
                             DocumentRepository documentRepository,
                             DocumentChunkRepository chunkRepository,
@@ -41,7 +39,6 @@ public class AnalyticsService {
                             ProjectMemberRepository projectMemberRepository,
                             SkillGraphService skillGraphService) {
         this.studentRepository = studentRepository;
-        this.alumniRepository = alumniRepository;
         this.projectRepository = projectRepository;
         this.documentRepository = documentRepository;
         this.chunkRepository = chunkRepository;
@@ -59,7 +56,7 @@ public class AnalyticsService {
     public Map<String, Object> getSummary() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("students", studentRepository.count());
-        m.put("alumni", alumniRepository.count());
+        m.put("alumni", 0);
         m.put("projects", projectRepository.count());
         m.put("documents", documentRepository.count());
         m.put("chunks", chunkRepository.count());

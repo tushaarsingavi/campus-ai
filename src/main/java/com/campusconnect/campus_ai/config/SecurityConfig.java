@@ -51,13 +51,12 @@ public class SecurityConfig {
     }
 
     private static final Set<String> SPA_PAGE_PATHS = Set.of(
-            "/", "/home", "/chat", "/chat/full", "/search", "/reviews",
-            "/roadmaps", "/referrals", "/documents", "/projects", "/events",
-            "/community", "/messages", "/notifications", "/mentorship",
-            "/recruiter", "/admin", "/analytics", "/profile", "/settings",
-            "/login", "/dashboard", "/dashboard/alumni",
-            "/dashboard/recruiter", "/skills-graph", "/eval",
-            "/connect", "/team-requests", "/placement-training"
+            "/", "/home", "/chat", "/chat/full", "/search",
+            "/documents", "/projects", "/events",
+            "/community", "/messages", "/notifications",
+            "/admin", "/analytics", "/profile", "/settings",
+            "/login", "/dashboard", "/skills-graph", "/eval",
+            "/connect", "/team-requests"
     );
 
     private static boolean isSpaPageLoad(HttpServletRequest request) {
@@ -194,7 +193,10 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
+        // Allow all localhost ports for development (Vite picks a free port)
+        config.setAllowedOriginPatterns(List.of(
+            "http://localhost:*", "http://127.0.0.1:*"
+        ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

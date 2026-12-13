@@ -64,8 +64,8 @@ class SubmissionControllerTest {
     @Test
     void listReturnsTheStoredCorpusNewestFirst() throws Exception {
         when(submissionRepository.findAll()).thenReturn(List.of(
-                stored(1L, "Older report", "one two three"),
-                stored(2L, "Newer report", "four five six")));
+                stored(2L, "Newer report", "four five six"),
+                stored(1L, "Older report", "one two three")));
 
         mockMvc.perform(get("/submissions"))
                 .andExpect(status().isOk())

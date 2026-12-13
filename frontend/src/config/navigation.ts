@@ -4,7 +4,6 @@ import {
   Calendar,
   Settings,
   Users,
-  Briefcase,
   ShieldAlert,
   BarChart3,
   FlaskConical,
@@ -32,7 +31,7 @@ export interface NavGroup {
   items: NavItem[]
 }
 
-const ALL: Role[] = ['student', 'alumni', 'recruiter', 'admin']
+const ALL: Role[] = ['student', 'admin']
 
 /**
  * The single source of truth for what appears in the sidebar.
@@ -62,8 +61,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Your space',
     items: [
       { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['student'], hint: 'Your stats and activity' },
-      { path: '/dashboard/alumni', label: 'Dashboard', icon: LayoutDashboard, roles: ['alumni'], hint: 'Mentorship and referrals' },
-      { path: '/dashboard/recruiter', label: 'Dashboard', icon: LayoutDashboard, roles: ['recruiter'], hint: 'Postings and applications' },
     ],
   },
   {
@@ -72,17 +69,11 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: '/community', label: 'Community', icon: Users, hint: 'Conversations across campus' },
       { path: '/projects', label: 'Projects', icon: FolderKanban, hint: 'Build together, ship together' },
       { path: '/events', label: 'Events', icon: Calendar, hint: 'Hackathons, workshops, gatherings' },
-      { path: '/connect', label: 'Connect', icon: Network, roles: ['student', 'alumni', 'recruiter'], hint: 'Network, Grow and Mentorship' },
-      { path: '/team-requests', label: 'Team Requests', icon: Users, roles: ['student', 'alumni', 'recruiter'], hint: 'Find teammates for hackathons and events' },
+      { path: '/connect', label: 'Connect', icon: Network, roles: ['student'], hint: 'Network, Grow and Mentorship' },
+      { path: '/team-requests', label: 'Team Requests', icon: Users, roles: ['student'], hint: 'Find teammates for hackathons and events' },
     ],
   },
-  {
-    label: 'Placement & Training',
-    items: [
-      { path: '/placement-training', label: 'Placement & Training', icon: Briefcase, roles: ['student', 'alumni'], hint: 'Job openings and career roadmaps' },
-    ],
-  },
-  {
+    {
     label: 'Manage',
     items: [
       { path: '/documents', label: 'Library', icon: FileText, roles: ['admin'], hint: 'Curated knowledge and RAG sources' },
@@ -117,9 +108,6 @@ export const PAGE_META: Record<string, { title: string; sub: string }> = {
   '/home': { title: 'Home', sub: 'Everything happening, in one glance' },
   '/chat': { title: 'Ask Campus AI', sub: 'Grounded answers from your college knowledge base' },
   '/search': { title: 'Search', sub: 'People, projects, events, documents' },
-  '/reviews': { title: 'Reviews', sub: 'Peer reputation and trust' },
-  '/roadmaps': { title: 'Career roadmaps', sub: 'Alumni guides to your target role' },
-  '/referrals': { title: 'Referrals', sub: 'Job referrals from alumni who opt in' },
   '/community': { title: 'Community', sub: 'Conversations across campus' },
   '/messages': { title: 'Messages', sub: 'Direct lines to your peers' },
   '/notifications': { title: 'Notifications', sub: 'Never miss what matters' },
@@ -127,12 +115,8 @@ export const PAGE_META: Record<string, { title: string; sub: string }> = {
   '/projects': { title: 'Projects', sub: 'Build together, ship together' },
   '/events': { title: 'Events', sub: 'Hackathons, workshops, gatherings' },
   '/profiles': { title: 'Member', sub: 'Campus profile' },
-  '/mentorship': { title: 'Mentorship', sub: 'Learn from those who walked it' },
   '/skills-graph': { title: 'Skill Graph', sub: 'How your skills connect' },
-  '/recruiter': { title: 'Careers', sub: 'Roles and your applications' },
   '/dashboard': { title: 'Dashboard', sub: 'Your Campus Connect overview' },
-  '/dashboard/alumni': { title: 'Dashboard', sub: 'Mentorship and referrals' },
-  '/dashboard/recruiter': { title: 'Dashboard', sub: 'Postings and applications' },
   '/analytics': { title: 'Analytics', sub: 'The pulse of your campus' },
   '/eval': { title: 'Evaluation', sub: 'RAG and teammate research harness' },
   '/admin': { title: 'Admin', sub: 'Keep the community healthy' },

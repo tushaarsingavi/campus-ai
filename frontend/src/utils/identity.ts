@@ -27,7 +27,7 @@
 import { useSyncExternalStore } from 'react'
 import { api, ApiError, resetExpiredHandled } from '../api/client'
 
-export type Role = 'student' | 'alumni' | 'recruiter' | 'admin'
+export type Role = 'student' | 'admin'
 
 const TOKEN_KEY = 'authToken'
 const ID_KEY = 'authUserId'
@@ -52,7 +52,7 @@ function readSession(): Session | null {
 
   const rawRole = localStorage.getItem(ROLE_KEY)
   const role: Role =
-    rawRole === 'student' || rawRole === 'alumni' || rawRole === 'recruiter' || rawRole === 'admin'
+    rawRole === 'student' || rawRole === 'admin'
       ? rawRole
       : 'student'
 
@@ -276,15 +276,11 @@ export function clearSession(): void {
 
 export const ROLE_LABELS: Record<Role, string> = {
   student: 'Student',
-  alumni: 'Alumni',
-  recruiter: 'Recruiter',
   admin: 'Admin',
 }
 
 /** Where a role lands after signing in. */
 export const ROLE_HOME: Record<Role, string> = {
   student: '/home',
-  alumni: '/home',
-  recruiter: '/home',
   admin: '/home',
 }

@@ -2,9 +2,7 @@ package com.campusconnect.campus_ai.service;
 
 import com.campusconnect.campus_ai.entity.ChatTurn;
 import com.campusconnect.campus_ai.entity.Student;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.ChatTurnRepository;
-import com.campusconnect.campus_ai.repository.RecruiterRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -24,18 +22,12 @@ public class ChatHistoryService {
 
     private final ChatTurnRepository chatTurnRepository;
     private final StudentRepository studentRepository;
-    private final AlumniRepository alumniRepository;
-    private final RecruiterRepository recruiterRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ChatHistoryService(ChatTurnRepository chatTurnRepository,
-                              StudentRepository studentRepository,
-                              AlumniRepository alumniRepository,
-                              RecruiterRepository recruiterRepository) {
+                              StudentRepository studentRepository) {
         this.chatTurnRepository = chatTurnRepository;
         this.studentRepository = studentRepository;
-        this.alumniRepository = alumniRepository;
-        this.recruiterRepository = recruiterRepository;
     }
 
     public void save(Long userId, String question, String answer, boolean answered) {
@@ -51,8 +43,8 @@ public class ChatHistoryService {
      * Persist a chat turn for the acting profile.
      *
      * The {@code chat_turn.student_id} FK predates role-aware identity, so — as
-     * elsewhere in the demo — the row is keyed by the student table. Alumni and
-     * recruiter logins are skipped rather than mis-keyed into the student table;
+     * elsewhere in the demo — the row is keyed by the student table. Non-student
+     * logins are skipped rather than mis-keyed into the student table;
      * their turns simply do not appear in the history drawer.
      *
      * {@code conversationId} scopes the turn to a thread. A null or blank value

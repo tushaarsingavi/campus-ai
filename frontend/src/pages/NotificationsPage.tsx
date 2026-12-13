@@ -24,6 +24,7 @@ function iconFor(type: string) {
   if (t.includes('LIKE') || t.includes('ENDORSE')) return { Icon: Heart, tint: 'bg-er-900 text-er-300 border-er-500/25' }
   if (t.includes('COMMENT') || t.includes('MESSAGE')) return { Icon: MessageCircle, tint: 'bg-sky-500/12 text-sky-300 border-sky-500/25' }
   if (t.includes('JOB') || t.includes('POSTING') || t.includes('APPL')) return { Icon: Briefcase, tint: 'bg-teal-500/12 text-teal-300 border border-teal-500/25' }
+  if (t.includes('TEAM') || t.includes('APPL')) return { Icon: Users, tint: 'bg-sky-500/12 text-sky-300 border-sky-500/25' }
   if (t.includes('MENTOR')) return { Icon: GraduationCap, tint: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/25' }
   if (t.includes('FOLLOW')) return { Icon: Users, tint: 'bg-amber-500/12 text-amber-200 border-amber-500/25' }
   return { Icon: Bell, tint: 'bg-er-900 text-er-300 border-white/10' }

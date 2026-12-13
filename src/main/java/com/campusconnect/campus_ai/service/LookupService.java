@@ -1,16 +1,13 @@
 package com.campusconnect.campus_ai.service;
 
-import com.campusconnect.campus_ai.entity.Alumni;
 import com.campusconnect.campus_ai.entity.Event;
 import com.campusconnect.campus_ai.entity.Student;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.ReviewRepository;
 import com.campusconnect.campus_ai.repository.EventRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import com.campusconnect.campus_ai.service.MentorshipService;
 import com.campusconnect.campus_ai.service.ReferralService;
 import com.campusconnect.campus_ai.service.DocumentService;
-import com.campusconnect.campus_ai.service.RecruiterPostingService;
 import com.campusconnect.campus_ai.service.SearchService;
 import com.campusconnect.campus_ai.service.ProjectInviteService;
 import com.campusconnect.campus_ai.service.TeammateRequestService;
@@ -25,7 +22,6 @@ public class LookupService {
 
     private final StudentRepository studentRepository;
     private final EventRepository eventRepository;
-    private final AlumniRepository alumniRepository;
     private final SkillGraphService skillGraphService;
     private final ReviewRepository reviewRepository;
     private final ProjectToolService projectToolService;
@@ -46,12 +42,10 @@ public class LookupService {
     private final ChatHistoryService chatHistoryService;
     private final DocumentService documentService;
     private final SearchService searchService;
-    private final RecruiterPostingService recruiterPostingService;
     private final DashboardService dashboardService;
 
     public LookupService(StudentRepository studentRepository,
                          EventRepository eventRepository,
-                         AlumniRepository alumniRepository,
                          SkillGraphService skillGraphService,
                          ReviewRepository reviewRepository,
                          ProjectToolService projectToolService,
@@ -72,11 +66,9 @@ public class LookupService {
                          ChatHistoryService chatHistoryService,
                          DocumentService documentService,
                          SearchService searchService,
-                         RecruiterPostingService recruiterPostingService,
                          DashboardService dashboardService) {
         this.studentRepository = studentRepository;
         this.eventRepository = eventRepository;
-        this.alumniRepository = alumniRepository;
         this.skillGraphService = skillGraphService;
         this.reviewRepository = reviewRepository;
         this.projectToolService = projectToolService;
@@ -97,7 +89,6 @@ public class LookupService {
         this.chatHistoryService = chatHistoryService;
         this.documentService = documentService;
         this.searchService = searchService;
-        this.recruiterPostingService = recruiterPostingService;
         this.dashboardService = dashboardService;
     }
 
@@ -157,9 +148,9 @@ public class LookupService {
         if (userId != null && (q.contains("mentorship") || q.contains("mentor request") || q.contains("request mentor") || q.contains("my mentorship") || (q.contains("mentor") && q.contains("request")))) {
             try {
                 var mine = mentorshipService.getMyRequests(userId, "PENDING");
-                if (mine.isEmpty()) return Optional.of(new AskService.AskResponse(true, "You have no pending mentorship requests. Request via POST /mentorship/request {alumniId, message} when signed in. List yours at GET /mentorship/my. Alumni view: GET /mentorship/alumni/{alumniId}", List.of()));
+                if (mine.isEmpty()) return Optional.of(new AskService.AskResponse(true, "You have no pending mentorship requests. Request via POST /mentorship/request when signed in. List yours at GET /mentorship/my.", List.of()));
                 StringBuilder sb = new StringBuilder("Your pending mentorship requests (" + mine.size() + "):");
-                for (var mr : mine) sb.append("\n- alumni ").append(mr.alumniName()).append(" (").append(mr.alumniId()).append(")  -  ").append(mr.status()).append(" (request ").append(mr.id()).append(")");
+                for (var mr : mine) sb.append("\n- mentorship request ").append(mr.id()).append(" - ").append(mr.status()).append(" (request ").append(mr.id()).append(")");
                 sb.append("\nRespond: POST /mentorship/{id}/respond {action: ACCEPT|REJECT} or POST /mentorship/{id}/withdraw");
                 return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
             } catch (Exception ignored) {}
@@ -169,9 +160,9 @@ public class LookupService {
         if (userId != null && (q.contains("referral") || q.contains("refer me") || q.contains("my referral") || (q.contains("refer") && q.contains("request")))) {
             try {
                 var mine = referralService.getMyRequests(userId, "PENDING");
-                if (mine.isEmpty()) return Optional.of(new AskService.AskResponse(true, "You have no pending referral requests. Request via POST /referrals/request {alumniId, message, company, role} when signed in. List yours at GET /referrals/my. Alumni view: GET /referrals/alumni/{alumniId}", List.of()));
+                if (mine.isEmpty()) return Optional.of(new AskService.AskResponse(true, "You have no pending referral requests. Request via POST /referrals/request when signed in. List yours at GET /referrals/my.", List.of()));
                 StringBuilder sb = new StringBuilder("Your pending referral requests (" + mine.size() + "):");
-                for (var rr : mine) sb.append("\n- alumni ").append(rr.alumniName()).append(" (").append(rr.alumniId()).append(")").append(rr.company() != null ? " @ " + rr.company() : "").append(rr.role() != null ? " — " + rr.role() : "").append(" (request ").append(rr.id()).append(")");
+                for (var rr : mine) sb.append("\n- ").append(rr.id()).append(" (").append(rr.company()).append(" - ").append(rr.role()).append(") - ").append(rr.status()).append(" (request ").append(rr.id()).append(")");
                 sb.append("\nRespond: POST /referrals/{id}/respond {action: ACCEPT|REJECT} or POST /referrals/{id}/withdraw");
                 return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
             } catch (Exception ignored) {}
@@ -389,7 +380,7 @@ public class LookupService {
                             return o.toString();
                         }).collect(java.util.stream.Collectors.joining(", ")));
                     }
-                    sb.append("\nProfiles: ").append(g.get("profileCount")).append(" (students ").append(g.get("studentCount")).append(", alumni ").append(g.get("alumniCount")).append(")");
+                    sb.append("\nProfiles: ").append(g.get("profileCount")).append(" (students ").append(g.get("studentCount")).append(")");
                     sb.append("\nEndpoints: GET /skills/glossary?skill=").append(g.get("canonical")).append(" | GET /skills/search?q=").append(g.get("canonical"));
                     return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
                 }
@@ -444,8 +435,8 @@ public class LookupService {
                 for (Student st : matches) {
                     sb.append("\n- ").append(st.getName())
                       .append(" (").append(st.getBranch()).append(", year ").append(st.getYear()).append(")")
-                      .append(" - skills: ").append(st.getSkills())
-                      .append(" - ").append(st.getAvailability());
+                  .append(" - skills: ").append(st.getSkills())
+                  .append(" - ").append(st.getAvailability());
                 }
                 List<SkillGraphService.RelatedSkill> related = skillGraphService.getRelatedSkills(skillFinal, 3);
                 if (related.isEmpty()) {
@@ -520,64 +511,6 @@ public class LookupService {
                 sb.append(" Browse: GET /events?upcoming=true or GET /events?type=HACKATHON. New events need admin approval before they appear publicly.");
                 return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
             } catch (Exception ignored) {}
-        }
-
-        // --- ALUMNI / ROADMAP route ---
-        boolean hasAlumniWord = containsAny(q, "alumni", "alumnus", "alumna", "mentor", "mentors", "mentorship", "roadmap", "roadmaps", "career path", "placement roadmap");
-        if (hasAlumniWord) {
-            String matchedAlumniSkill = null;
-            Set<String> knownAlumniSkills = new LinkedHashSet<>();
-            for (Alumni a : alumniRepository.findAll()) {
-                if (a.getSkills() == null) continue;
-                for (String part : a.getSkills().split(",")) {
-                    String t = part.trim();
-                    if (!t.isEmpty()) knownAlumniSkills.add(t);
-                }
-            }
-            for (String skill : knownAlumniSkills) {
-                String norm = skillGraphService.normalize(skill);
-                if (norm == null) norm = skill;
-                String needle = norm.toLowerCase();
-                if (containsWholeWord(q, needle) || containsWholeWord(q, skill.toLowerCase())) {
-                    matchedAlumniSkill = skill;
-                    break;
-                }
-            }
-            if (matchedAlumniSkill != null) {
-                String alumniSkillFinal = matchedAlumniSkill;
-                List<Alumni> mentors = alumniRepository.findAll().stream()
-                        .filter(a -> AlumniService.hasWholeSkill(a.getSkills(), alumniSkillFinal))
-                        .filter(a -> "MENTORING".equalsIgnoreCase(a.getAvailability()) || "BOTH".equalsIgnoreCase(a.getAvailability()))
-                        .limit(5)
-                        .collect(Collectors.toList());
-                if (!mentors.isEmpty()) {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append("I found ").append(mentors.size()).append(" mentor(s) for ").append(matchedAlumniSkill).append(":");
-                    for (Alumni a : mentors) {
-                        sb.append("\n- ").append(a.getName())
-                          .append(" (").append(a.getCurrentRole()).append(" at ").append(a.getCurrentCompany()).append(")")
-                          .append(" - skills: ").append(a.getSkills());
-                    }
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                }
-            }
-            if (containsAny(q, "roadmap", "roadmaps", "career path", "placement roadmap", "how to become")) {
-                List<Alumni> alumniWithRoadmaps = alumniRepository.findAll().stream()
-                        .filter(a -> a.getRoadmaps() != null && !a.getRoadmaps().isEmpty())
-                        .toList();
-                if (!alumniWithRoadmaps.isEmpty()) {
-                    StringBuilder sb = new StringBuilder("Available roadmaps from alumni:");
-                    for (Alumni a : alumniWithRoadmaps) {
-                        for (var r : a.getRoadmaps()) {
-                            sb.append("\n- ").append(r.getTitle())
-                              .append(" by ").append(a.getName())
-                              .append(" (").append(a.getCurrentRole()).append(" at ").append(a.getCurrentCompany()).append(")")
-                              .append(": ").append(r.getDescription().substring(0, Math.min(120, r.getDescription().length()))).append("...");
-                        }
-                    }
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                }
-            }
         }
 
         // --- Project / teammate suggestions (needs auth) ---
@@ -706,49 +639,6 @@ public class LookupService {
             }
         }
 
-        // --- Recruiter / hiring route ---
-        if (q.contains("recruiter") || q.contains("hire") || q.contains("hiring") || q.contains("candidate") || q.contains("talent")) {
-            String skillHire = findSkillInQuestion(q);
-            if (skillHire != null) {
-                String canon = skillGraphService.normalize(skillHire);
-                if (canon == null) canon = skillHire;
-                String wantedLower = canon.toLowerCase(Locale.ROOT);
-                var candidates = studentRepository.findAll().stream()
-                        .filter(s -> {
-                            if (s.getSkills() == null) return false;
-                            for (String part : s.getSkills().split(",")) {
-                                String raw = part.trim(); if (raw.isEmpty()) continue;
-                                String n = skillGraphService.normalize(raw); if (n == null) n = raw;
-                                if (n.toLowerCase(Locale.ROOT).equals(wantedLower)) return true;
-                            }
-                            return false;
-                        }).limit(5).collect(Collectors.toList());
-                if (!candidates.isEmpty()) {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append("Candidates for ").append(skillHire).append(" (").append(canon).append("):\n");
-                    for (var st : candidates) sb.append("- ").append(st.getName()).append(" (").append(st.getBranch()).append(", year ").append(st.getYear()).append(") - ").append(st.getSkills()).append("  -  ").append(st.getAvailability()).append("\n");
-                    var rel = skillGraphService.getRelatedSkills(canon, 3);
-                    if (!rel.isEmpty()) sb.append("Related: ").append(rel.stream().map(SkillGraphService.RelatedSkill::skillName).collect(Collectors.joining(", ")));
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                }
-            }
-        }
-
-        // --- Skill graph helpers ---
-        if (q.contains("what is") && (q.contains("alias") || q.contains("canonical") || q.contains("related skill"))) {
-            String skillQ = findSkillInQuestion(q);
-            if (skillQ != null) {
-                String canon = skillGraphService.normalize(skillQ);
-                if (canon == null) canon = skillQ;
-                var related = skillGraphService.getRelatedSkills(canon, 5);
-                StringBuilder sb = new StringBuilder();
-                sb.append(skillQ).append(" → canonical: ").append(canon).append("\n");
-                if (!related.isEmpty()) sb.append("Related: ").append(related.stream().map(SkillGraphService.RelatedSkill::skillName).collect(Collectors.joining(", ")));
-                else sb.append("No co-occurrence data yet. Run POST /skills/rebuild.");
-                return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-            }
-        }
-
         // --- Notifications route (needs auth) ---
         if (userId != null && (q.contains("notification") || q.contains("notif") || q.contains("unread") || q.contains("alert"))) {
             try {
@@ -783,70 +673,18 @@ public class LookupService {
             } catch (Exception ignored) {}
         }
 
-        // --- Recruiter postings / applications route ---
-        if (q.contains("posting") || q.contains("job opening") || q.contains("job posting") || q.contains("opening") || q.contains("application") || q.contains("shortlist")) {
-            // my applications (needs auth)
-            if (userId != null && (q.contains("my application") || q.contains("my shortlist") || q.contains("applied"))) {
-                try {
-                    var apps = recruiterPostingService.getMyApplications(userId, null);
-                    if (apps.isEmpty()) return Optional.of(new AskService.AskResponse(true, "You have no applications yet. Apply via POST /recruiter/postings/{id}/apply when signed in.", List.of()));
-                    StringBuilder sb = new StringBuilder("Your applications (" + apps.size() + "):");
-                    for (var a : apps) sb.append("\n- #").append(a.id()).append(" ").append(a.postingTitle()).append("  -  ").append(a.status()).append(" (posting ").append(a.postingId()).append(")");
-                    sb.append("\nManage: GET /recruiter/applications/my?status=APPLIED and POST /recruiter/applications/{id}/withdraw when signed in");
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                } catch (Exception ignored) {}
-            }
-            // list open postings
-            if (q.contains("posting") || q.contains("opening") || q.contains("job")) {
-                try {
-                    var list = recruiterPostingService.listPostings("OPEN", null);
-                    if (list.isEmpty()) return Optional.of(new AskService.AskResponse(true, "No open postings right now.", List.of()));
-                    int show = Math.min(5, list.size());
-                    StringBuilder sb = new StringBuilder("Open postings (" + list.size() + ", showing " + show + "):");
-                    for (int i = 0; i < show; i++) {
-                        var po = list.get(i);
-                        sb.append("\n- #").append(po.id()).append(" ").append(po.title()).append("  -  ").append(po.company() != null ? po.company() : "?").append(po.requiredSkills() != null ? " [" + po.requiredSkills() + "]" : "").append(" (").append(po.applicantCount()).append(" applicants)");
-                    }
-                    sb.append("\nDetail: GET /recruiter/postings/{id} | Apply: POST /recruiter/postings/{id}/apply when signed in | Create (recruiter): POST /recruiter/postings when signed in");
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                } catch (Exception ignored) {}
-            }
-        }
-
-        // --- Document / upload manager route ---
-        if (q.contains("document") || q.contains("upload") || q.contains("curated") || q.contains("rag") || q.contains("knowledge base")) {
-            if (userId != null && (q.contains("my upload") || q.contains("my document"))) {
-                try {
-                    var mine = documentService.getMyUploads(userId);
-                    if (mine.isEmpty()) return Optional.of(new AskService.AskResponse(true, "You have no uploads yet. Upload via POST /documents/upload (multipart file .txt/.md, 5MB) when signed in.", List.of()));
-                    StringBuilder sb = new StringBuilder("Your uploads (" + mine.size() + "):");
-                    for (var d : mine) sb.append("\n- #").append(d.getId()).append(" ").append(d.getTitle()).append(d.isHidden() ? " [hidden]" : "").append("  -  ").append(d.getContent() != null ? d.getContent().length() + " chars" : "");
-                    sb.append("\nCurated: GET /documents (visible), GET /documents/admin/all (admin), POST /documents/admin/{id}/visibility when signed in (admin)");
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                } catch (Exception ignored) {}
-            }
-            if (q.contains("how many document") || q.contains("document count") || q.contains("how many chunk")) {
-                try {
-                    var stats = documentService.stats();
-                    StringBuilder sb = new StringBuilder("Documents  -  visible: " + stats.get("visible") + ", hidden: " + stats.get("hidden") + ", total: " + stats.get("total") + ", chunks: " + stats.get("totalChunks"));
-                    sb.append("\nVisible: GET /documents | All (admin): GET /documents/admin/all when signed in | Stats: GET /documents/stats/overview");
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                } catch (Exception ignored) {}
-            }
-            if (q.contains("document") || q.contains("curated")) {
-                try {
-                    var visible = documentService.getVisibleDocuments();
-                    if (visible.isEmpty()) return Optional.of(new AskService.AskResponse(true, "No visible documents. Upload via POST /documents/upload or curated manager at GET /documents/admin/all (admin).", List.of()));
-                    int show = Math.min(5, visible.size());
-                    StringBuilder sb = new StringBuilder("Visible documents (" + visible.size() + ", showing " + show + "):");
-                    for (int i = 0; i < show; i++) {
-                        var d = visible.get(i);
-                        String snippet = d.getContent() != null ? d.getContent().substring(0, Math.min(60, d.getContent().length())).replace("\n"," ") : "";
-                        sb.append("\n- #").append(d.getId()).append(" ").append(d.getTitle()).append("  -  \"").append(snippet).append("...\"");
-                    }
-                    sb.append("\nUpload: POST /documents/upload (multipart .txt/.md, 5MB) | My uploads: GET /documents/my/uploads when signed in | Hide (admin): POST /documents/admin/{id}/visibility");
-                    return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
-                } catch (Exception ignored) {}
+        // --- Skill graph helpers ---
+        if (q.contains("what is") && (q.contains("alias") || q.contains("canonical") || q.contains("related skill"))) {
+            String skillQ = findSkillInQuestion(q);
+            if (skillQ != null) {
+                String canon = skillGraphService.normalize(skillQ);
+                if (canon == null) canon = skillQ;
+                var related = skillGraphService.getRelatedSkills(canon, 5);
+                StringBuilder sb = new StringBuilder();
+                sb.append(skillQ).append(" → canonical: ").append(canon).append("\n");
+                if (!related.isEmpty()) sb.append("Related: ").append(related.stream().map(SkillGraphService.RelatedSkill::skillName).collect(Collectors.joining(", ")));
+                else sb.append("No co-occurrence data yet. Run POST /skills/rebuild.");
+                return Optional.of(new AskService.AskResponse(true, sb.toString(), List.of()));
             }
         }
 
@@ -902,22 +740,6 @@ public class LookupService {
     }
 
     /**
-     * Match a topic keyword against an event's title+description. Short/ambiguous
-     * tokens ("ai", "ml") must match as whole words — plain substring matching made
-     * "ai" fire on "main", "available" and "detail", pulling unrelated events into
-     * an "ai workshops" search. Longer, distinctive phrases ("machine learning",
-     * "cybersecurity") still allow a loose substring match so hyphenation and
-     * spelling variants are tolerated.
-     */
-    private static boolean topicMatches(String haystack, String topic) {
-        if (topic == null || topic.isEmpty()) return false;
-        if (topic.length() <= 3 || topic.indexOf(' ') < 0) {
-            return containsWholeWord(haystack, topic) || containsWholeWord(haystack, topic.replace('-', ' '));
-        }
-        return containsWholeWord(haystack, topic) || haystack.contains(topic);
-    }
-
-    /**
      * Detects bare greetings: "hello", "hi", "hey", "good morning", etc.
      * Only matches when the entire (lowercased) input is essentially a greeting
      * — so "hello" qualifies, "good morning" qualifies, but "hello world event"
@@ -946,6 +768,22 @@ public class LookupService {
     private static final java.util.Set<String> GREETING_WORDS = java.util.Set.of(
             "hello", "hi", "hey", "hi there", "good morning", "good evening",
             "good afternoon", "good night");
+
+    /**
+     * Match a topic keyword against an event's title+description. Short/ambiguous
+     * tokens ("ai", "ml") must match as whole words — plain substring matching made
+     * "ai" fire on "main", "available" and "detail", pulling unrelated events into
+     * an "ai workshops" search. Longer, distinctive phrases ("machine learning",
+     * "cybersecurity") still allow a loose substring match so hyphenation and
+     * spelling variants are tolerated.
+     */
+    private static boolean topicMatches(String haystack, String topic) {
+        if (topic == null || topic.isEmpty()) return false;
+        if (topic.length() <= 3 || topic.indexOf(' ') < 0) {
+            return containsWholeWord(haystack, topic) || containsWholeWord(haystack, topic.replace('-', ' '));
+        }
+        return containsWholeWord(haystack, topic) || haystack.contains(topic);
+    }
 
     /**
      * Builds a friendly, personalized greeting for the given user.

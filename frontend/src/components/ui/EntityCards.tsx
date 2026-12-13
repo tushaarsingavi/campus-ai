@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import type { EntityCard } from '../../types'
-import { User, Calendar, Folder, FileText, ExternalLink, Book, GraduationCap } from 'lucide-react'
+import { User, Calendar, Folder, FileText, ExternalLink, Book } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
 interface EntityCardsProps {
@@ -21,7 +21,6 @@ const TYPE_TINT: Record<string, string> = {
   project: 'bg-orange-500/12 text-orange-300',
   document: 'bg-sky-500/12 text-sky-300',
   roadmap: 'bg-rose-500/12 text-rose-300',
-  alumni: 'bg-teal-500/12 text-teal-300',
 }
 
 /**
@@ -54,7 +53,6 @@ export function EntityCards({ cards, title }: EntityCardsProps) {
               {card.type === 'project' && <Folder className="h-5 w-5" />}
               {card.type === 'document' && <FileText className="h-5 w-5" />}
               {card.type === 'roadmap' && <Book className="h-5 w-5" />}
-              {card.type === 'alumni' && <GraduationCap className="h-5 w-5" />}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">

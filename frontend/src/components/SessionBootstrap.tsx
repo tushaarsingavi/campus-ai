@@ -41,21 +41,17 @@ export default function SessionBootstrap({ children }: { children: ReactNode }) 
     // Run on mount
     validateAndSet()
 
-    // Re-validate periodically (every 2 minutes) and on visibility change
+    // Re-validate periodically (every 5 minutes) — removed visibility-change trigger
+    // to avoid disrupting form fills when user switches tabs
     const revalidate = () => {
       if (!mounted) return
-      revalidationTimeout = setTimeout(validateAndSet, 120_000)
+      revalidationTimeout = setTimeout(validateAndSet, 300_000)
     }
     revalidate()
-    const visibilityChange = () => {
-      if (document.visibilityState === 'visible') revalidate()
-    }
-    document.addEventListener('visibilitychange', visibilityChange)
 
     return () => {
       mounted = false
       clearTimeout(revalidationTimeout)
-      document.removeEventListener('visibilitychange', visibilityChange)
     }
   }, [])
 

@@ -22,9 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * GET /me must resolve every role. Before role-aware identity it queried the
- * student table unconditionally, so an alumni or recruiter "sign-in" failed.
- * The acting role now comes from the JWT principal, not a header.
+ * GET /me must resolve the student profile.
  */
 @WebMvcTest(ProfileController.class)
 class ProfileControllerIdentityTest {
@@ -68,35 +66,6 @@ class ProfileControllerIdentityTest {
 
         verify(profileService).getMe(1L);
         verify(currentUserService, never()).resolveProfile(any(CurrentUser.class));
-    }
-
-    @Test
-    void alumniMeResolvesFromIdentityService() throws Exception {
-        TestAuth.asAlumni(3L);
-        when(currentUserService.resolveProfile(any(CurrentUser.class)))
-                .thenReturn(Map.of("role", "alumni", "id", 3, "name", "Ravi"));
-
-        mockMvc.perform(get("/me").accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("alumni"))
-                .andExpect(jsonPath("$.name").value("Ravi"));
-
-        verify(currentUserService).resolveProfile(any(CurrentUser.class));
-        verify(profileService, never()).getMe(anyLong());
-    }
-
-    @Test
-    void recruiterMeResolvesFromIdentityService() throws Exception {
-        TestAuth.asRecruiter(2L);
-        when(currentUserService.resolveProfile(any(CurrentUser.class)))
-                .thenReturn(Map.of("role", "recruiter", "id", 2, "company", "Acme"));
-
-        mockMvc.perform(get("/me").accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("recruiter"))
-                .andExpect(jsonPath("$.company").value("Acme"));
-
-        verify(profileService, never()).getMe(anyLong());
     }
 
     /** An admin account with no bound profile row gets a minimal identity, not a 404. */

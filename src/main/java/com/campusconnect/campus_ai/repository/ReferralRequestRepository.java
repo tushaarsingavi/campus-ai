@@ -13,8 +13,4 @@ public interface ReferralRequestRepository extends JpaRepository<ReferralRequest
     List<ReferralRequest> findByStudentIdOrderByCreatedAtDesc(Long studentId);
 
     List<ReferralRequest> findByStudentIdAndStatusOrderByCreatedAtDesc(Long studentId, String status);
-
-    List<ReferralRequest> findByAlumniIdOrderByCreatedAtDesc(Long alumniId);
-
-    List<ReferralRequest> findByAlumniIdAndStatusOrderByCreatedAtDesc(Long alumniId, String status);
 }

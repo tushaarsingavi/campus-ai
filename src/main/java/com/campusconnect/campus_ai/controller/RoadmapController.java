@@ -1,8 +1,6 @@
 package com.campusconnect.campus_ai.controller;
 
-import com.campusconnect.campus_ai.entity.Alumni;
 import com.campusconnect.campus_ai.entity.Roadmap;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.RoadmapRepository;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
@@ -20,12 +18,10 @@ import java.util.stream.Collectors;
 public class RoadmapController {
 
     private final RoadmapRepository roadmapRepository;
-    private final AlumniRepository alumniRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public RoadmapController(RoadmapRepository roadmapRepository, AlumniRepository alumniRepository) {
+    public RoadmapController(RoadmapRepository roadmapRepository) {
         this.roadmapRepository = roadmapRepository;
-        this.alumniRepository = alumniRepository;
     }
 
     /**
@@ -55,9 +51,10 @@ public class RoadmapController {
     }
 
     /**
-     * Alumni publishes a roadmap. The alumni identity comes from the body
-     * (alumniId) so alumni can post without a student demo header.
-     * POST /roadmaps {alumniId, title, targetRole, description, resources?}
+     * A student or anyone can publish a roadmap. The alumniId comes from the body
+     * so users can post roadmaps. The alumni reference is kept only for display
+     * purposes — it's an optional field in the stored roadmap.
+     * POST /roadmaps {alumniId?, title, targetRole, description, resources?}
      */
     @PostMapping
     public Map<String, Object> create(@RequestBody Map<String, Object> body) {
@@ -65,7 +62,6 @@ public class RoadmapController {
         String title = getString(body, "title");
         String targetRole = getString(body, "targetRole");
         String description = getString(body, "description");
-        if (alumniId == null) throw new IllegalArgumentException("alumniId required");
         if (title == null || title.length() < 3 || title.length() > 150)
             throw new IllegalArgumentException("Title must be 3-150 characters");
         if (targetRole == null || targetRole.isBlank())
@@ -77,9 +73,7 @@ public class RoadmapController {
 
         String resourcesJson = validateResources(body != null ? body.get("resources") : null);
 
-        Alumni alumni = alumniRepository.findById(alumniId)
-                .orElseThrow(() -> new IllegalArgumentException("Alumni not found: " + alumniId));
-        Roadmap r = new Roadmap(title, targetRole, description, alumni);
+        Roadmap r = new Roadmap(title, targetRole, description, alumniId);
         r.setResources(resourcesJson);
         r = roadmapRepository.save(r);
         return toMap(r);
@@ -162,11 +156,8 @@ public class RoadmapController {
         m.put("targetRole", r.getTargetRole());
         m.put("description", r.getDescription());
         m.put("resources", readResources(r.getResources()));
-        if (r.getAlumni() != null) {
-            m.put("alumniId", r.getAlumni().getId());
-            m.put("alumniName", r.getAlumni().getName());
-            m.put("alumniRole", r.getAlumni().getCurrentRole());
-            m.put("alumniCompany", r.getAlumni().getCurrentCompany());
+        if (r.getAlumniId() != null) {
+            m.put("alumniId", r.getAlumniId());
         }
         return m;
     }

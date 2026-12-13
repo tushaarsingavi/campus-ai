@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { RotateCw, RefreshCw } from 'lucide-react'
 import ErrorPage, { type TraceRow } from './ErrorPage'
 import { CONNECTION_LOST_EVENT, CONNECTION_RESTORED_EVENT } from '../api/client'
+import { useQueryClient } from '@tanstack/react-query'
 
 /**
  * Takes over the screen when the backend stops answering.
@@ -41,6 +42,7 @@ export default function ConnectionGuard({ children }: { children: ReactNode }) {
   const [retrying, setRetrying] = useState(false)
   const [secondsAgo, setSecondsAgo] = useState(0)
   const lostAt = useRef<number>(0)
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     const onLost = () => {
@@ -73,14 +75,14 @@ export default function ConnectionGuard({ children }: { children: ReactNode }) {
     const ok = await probe()
     setRetrying(false)
     if (ok) {
-      // The server is back but the in-memory app may be holding failed queries.
-      // A reload is the only honest way to resync every panel at once.
-      window.location.reload()
+      // Soft recovery: invalidate React Query cache so all queries refetch.
+      // This preserves form state and in-memory UI state unlike a full reload.
+      queryClient.invalidateQueries()
     } else {
       lostAt.current = Date.now()
       setSecondsAgo(0)
     }
-  }, [])
+  }, [queryClient])
 
   // Try once automatically when the browser reports it is back online —
   // that is the one case where a retry is very likely to succeed.

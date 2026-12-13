@@ -2,9 +2,7 @@ package com.campusconnect.campus_ai.service;
 
 import com.campusconnect.campus_ai.entity.ChatTurn;
 import com.campusconnect.campus_ai.entity.Student;
-import com.campusconnect.campus_ai.repository.AlumniRepository;
 import com.campusconnect.campus_ai.repository.ChatTurnRepository;
-import com.campusconnect.campus_ai.repository.RecruiterRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,14 +25,12 @@ class ChatHistoryServiceTest {
 
     private final ChatTurnRepository chatTurnRepository = mock(ChatTurnRepository.class);
     private final StudentRepository studentRepository = mock(StudentRepository.class);
-    private final AlumniRepository alumniRepository = mock(AlumniRepository.class);
-    private final RecruiterRepository recruiterRepository = mock(RecruiterRepository.class);
 
     private ChatHistoryService service;
 
     @BeforeEach
     void setUp() {
-        service = new ChatHistoryService(chatTurnRepository, studentRepository, alumniRepository, recruiterRepository);
+        service = new ChatHistoryService(chatTurnRepository, studentRepository);
     }
 
     private Student student(long id, String name) {

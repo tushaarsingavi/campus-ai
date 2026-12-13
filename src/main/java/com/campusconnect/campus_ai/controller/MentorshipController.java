@@ -16,7 +16,7 @@ public class MentorshipController {
         this.mentorshipService = mentorshipService;
     }
 
- /** POST /mentorship/request {alumniId, message} */
+    /** POST /mentorship/request {alumniId, message} */
     @PostMapping("/mentorship/request")
     public MentorshipService.MentorshipDto request(
             @RequestBody Map<String, Object> body) {
@@ -27,7 +27,7 @@ public class MentorshipController {
         return mentorshipService.request(studentId, alumniId, message);
     }
 
- /** POST /mentorship/{id}/respond {action: ACCEPT|REJECT} (student owner) */
+    /** POST /mentorship/{id}/respond {action: ACCEPT|REJECT} (student owner) */
     @PostMapping("/mentorship/{id}/respond")
     public MentorshipService.MentorshipDto respond(
             @PathVariable Long id,
@@ -44,31 +44,12 @@ public class MentorshipController {
         return mentorshipService.withdraw(id, studentId);
     }
 
- /** POST /mentorship/{id}/alumni-respond {action} — alumni-side demo without a signed-in user, body {alumniId, action} */
-    @PostMapping("/mentorship/{id}/alumni-respond")
-    public MentorshipService.MentorshipDto alumniRespond(
-            @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
-        Long alumniId = body != null ? toLong(body.get("alumniId")) : null;
-        if (alumniId == null) throw new IllegalArgumentException("alumniId required");
-        String action = body != null && body.get("action") instanceof String a ? a : "ACCEPT";
-        return mentorshipService.alumniRespond(id, alumniId, action);
-    }
-
- /** GET /mentorship/my?status=PENDING */
+    /** GET /mentorship/my?status=PENDING */
     @GetMapping("/mentorship/my")
     public List<MentorshipService.MentorshipDto> myRequests(
             @RequestParam(required = false) String status) {
         Long studentId = AuthContext.id();
         return mentorshipService.getMyRequests(studentId, status);
-    }
-
-    /** GET /mentorship/alumni/{alumniId}?status=PENDING */
-    @GetMapping("/mentorship/alumni/{alumniId}")
-    public List<MentorshipService.MentorshipDto> forAlumni(
-            @PathVariable Long alumniId,
-            @RequestParam(required = false) String status) {
-        return mentorshipService.getForAlumni(alumniId, status);
     }
 
     private Long toLong(Object v) {
