@@ -80,10 +80,8 @@ public class TeamController {
             throw new IllegalArgumentException("Team code is required");
         }
 
-        // Find team by code (simplified: code = team name for now)
-        Team team = teamRepository.findByEventId(eventId).stream()
-                .filter(t -> t.getName().equalsIgnoreCase(code.trim()))
-                .findFirst()
+        // Find team by code and eventId
+        Team team = teamRepository.findByCodeAndEventId(code.trim().toUpperCase(), eventId)
                 .orElseThrow(() -> new IllegalArgumentException("Team not found with code: " + code));
 
         if (team.getCurrentMembers() >= team.getMaxMembers()) {

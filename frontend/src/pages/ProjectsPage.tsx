@@ -1,13 +1,16 @@
-import { useState } from 'react'
-import { PageContainer } from '../components/ui/PageContainer'
+import { useState, useCallback } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { PageContainer } from '../components/ui/PageContainer'
+import { PageHeader, EmptyState, ErrorState, SkeletonCard } from '../components/ui/PageState'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
-import { PageHeader, EmptyState, ErrorState, SkeletonCard } from '../components/ui/PageState'
-import { FolderKanban, Plus, UserPlus, X, Cpu, Globe, Leaf, Palette, Cog, FlaskConical, Search } from 'lucide-react'
+import { TabRow } from '../components/ui/TabRow'
+import { FolderKanban, Plus, X, Cpu, Globe, Leaf, Palette, Cog, FlaskConical, Search, Users, Clock, Archive, Mail } from 'lucide-react'
 import { cn } from '../utils/cn'
+import DiscoverTab from './DiscoverTab'
 
 interface ProjectDto {
   id: number
@@ -17,7 +20,32 @@ interface ProjectDto {
   requiredSkills: string
   status: string
   ownerName: string
+  ownerId: number
+  endedAt: string | null
+  endedByName: string | null
+  isOwner: boolean
   members: { studentId: number; name: string; role: string }[]
+}
+
+interface InviteDto {
+  id: number
+  projectId: number
+  projectName: string
+  inviterId: number
+  inviterName: string
+  inviteeId: number
+  inviteeName: string
+  status: string
+  createdAt: string
+}
+
+interface StudentDto {
+  id: number
+  name: string
+  branch: string
+  year: number
+  skills: string
+  availability: string
 }
 
 function domainStyle(domain: string) {
@@ -30,40 +58,84 @@ function domainStyle(domain: string) {
   return { Icon: FlaskConical, bar: 'from-amber-400 to-amber-600', chip: 'bg-amber-500/12 text-amber-200 border-amber-500/25' }
 }
 
+function statusBadge(status: string) {
+  const s = (status ?? '').toUpperCase()
+  if (s === 'ACTIVE') return <Badge variant="success" size="sm">Active</Badge>
+  if (s === 'ENDED' || s === 'COMPLETED') return <Badge variant="outline" size="sm">{s}</Badge>
+  return <Badge variant="info" size="sm">{s}</Badge>
+}
+
+function SkillChip({ skill }: { skill: string }) {
+  return <span className="rounded-full bg-er-900 border border-white/10 px-2.5 py-0.5 text-micro font-medium text-er-300">{skill}</span>
+}
+
 export default function ProjectsPage() {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState<'mine' | 'discover' | 'invitations' | 'completed'>('mine')
   const [showCreate, setShowCreate] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [domain, setDomain] = useState('AI')
   const [skills, setSkills] = useState('')
-  const [addMemberFor, setAddMemberFor] = useState<number | null>(null)
-  const [memberSearch, setMemberSearch] = useState('')
-  const [searchResults, setSearchResults] = useState<{ id: number; name: string; branch: string; skills: string }[]>([])
 
-  const { data: projects = [], isLoading, error, refetch } = useQuery({
+  // Fetch data based on active tab
+  const { data: myProjects = [], isLoading: myLoading, error: myError, refetch: refetchMine } = useQuery({
     queryKey: ['my-projects'],
     queryFn: () => api.get<ProjectDto[]>('/projects/mine'),
+    enabled: activeTab === 'mine',
   })
 
-  // Search students for invitation
-  const searchStudents = async (query: string) => {
-    if (query.trim().length < 2) {
-      setSearchResults([])
-      return
-    }
-    try {
-      // Reusing the general students search endpoint
-      const all = await api.get<{ id: number; name: string; branch: string; skills: string }[]>('/students')
-      const filtered = all.filter(s =>
-        s.name.toLowerCase().includes(query.toLowerCase()) ||
-        (s.skills && s.skills.toLowerCase().includes(query.toLowerCase()))
-      ).slice(0, 5)
-      setSearchResults(filtered)
-    } catch (err) {
-      console.error('Search failed', err)
-    }
+  const { data: completedProjects = [], isLoading: completedLoading, error: completedError, refetch: refetchCompleted } = useQuery({
+    queryKey: ['completed-projects'],
+    queryFn: () => api.get<ProjectDto[]>('/projects/completed'),
+    enabled: activeTab === 'completed',
+  })
+
+  const { data: myInvites = [], isLoading: invitesLoading, error: invitesError, refetch: refetchInvites } = useQuery({
+    queryKey: ['project-invites', 'my'],
+    queryFn: () => api.get<InviteDto[]>('/project-invites/my'),
+    enabled: activeTab === 'invitations',
+  })
+
+  // Discover projects - for now, we'll show a searchable list of students to invite
+  // In a full implementation, this would be a separate endpoint for discoverable projects
+  const [discoverQuery, setDiscoverQuery] = useState('')
+  const [discoverResults, setDiscoverResults] = useState<StudentDto[]>([])
+  const [invitePending, setInvitePending] = useState<number | null>(null)
+
+  const searchMutation = useMutation({
+    mutationFn: (q: string) => api.get<StudentDto[]>(`/projects/search-students?q=${encodeURIComponent(q)}`),
+    onSuccess: (data) => setDiscoverResults(data),
+  })
+
+  const inviteMutation = useMutation({
+    mutationFn: ({ projectId, inviteeId }: { projectId: number; inviteeId: number }) =>
+      api.post(`/projects/${projectId}/invite`, { inviteeId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-invites', 'my'] })
+      queryClient.invalidateQueries({ queryKey: ['my-projects'] })
+      setInvitePending(null)
+      setDiscoverResults([])
+      setDiscoverQuery('')
+    },
+  })
+
+  const handleInvite = (studentId: number) => {
+    const project = myProjects[0] // Use first project for now; ideally show a project picker
+    if (!project) return
+    setInvitePending(studentId)
+    inviteMutation.mutate({ projectId: project.id, inviteeId: studentId })
   }
+
+  const handleSearch = useCallback((q: string) => {
+    setDiscoverQuery(q)
+    if (q.trim().length >= 2) {
+      searchMutation.mutate(q)
+    } else {
+      setDiscoverResults([])
+    }
+  }, [searchMutation])
 
   const createMutation = useMutation({
     mutationFn: (body: Record<string, string>) => api.post<ProjectDto>('/projects', body),
@@ -73,28 +145,51 @@ export default function ProjectsPage() {
     },
   })
 
-  const addMemberMutation = useMutation({
-    mutationFn: ({ projectId, studentId }: { projectId: number; studentId: number }) =>
-      api.post(`/projects/${projectId}/members`, { studentId }),
+  const respondInviteMutation = useMutation({
+    mutationFn: ({ inviteId, action }: { inviteId: number; action: 'ACCEPT' | 'REJECT' }) =>
+      api.post(`/project-invites/${inviteId}/respond`, { action }),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['project-invites', 'my'] })
       queryClient.invalidateQueries({ queryKey: ['my-projects'] })
-      setAddMemberFor(null); setMemberSearch(''); setSearchResults([])
     },
   })
 
-  const active = projects.filter(p => p.status === 'ACTIVE').length
+  const allProjects = activeTab === 'mine' ? myProjects : activeTab === 'completed' ? completedProjects : []
+  const loading = activeTab === 'mine' ? myLoading : activeTab === 'completed' ? completedLoading : invitesLoading
+  const error = activeTab === 'mine' ? myError : activeTab === 'completed' ? completedError : invitesError
+  const activeCount = myProjects.filter(p => p.status === 'ACTIVE').length
+  const pendingInvites = myInvites.filter(i => i.status === 'PENDING').length
+
+  const tabs = [
+    { id: 'mine' as const, label: 'My Projects', count: myProjects.length, icon: <FolderKanban className="h-4 w-4" /> },
+    { id: 'discover' as const, label: 'Discover', icon: <Search className="h-4 w-4" /> },
+    { id: 'invitations' as const, label: 'Invitations', count: pendingInvites, icon: <Mail className="h-4 w-4" /> },
+    { id: 'completed' as const, label: 'Completed', count: completedProjects.length, icon: <Archive className="h-4 w-4" /> },
+  ]
 
   return (
     <PageContainer width="standard">
       <PageHeader
         title="Projects"
-        sub={projects.length > 0 ? `${active} active · ${projects.length} total you own or joined` : 'Build together, ship together'}
+        sub={activeTab === 'mine' && myProjects.length > 0
+          ? `${activeCount} active · ${myProjects.length} total`
+          : activeTab === 'completed' && completedProjects.length > 0
+            ? `${completedProjects.length} completed project${completedProjects.length === 1 ? '' : 's'}`
+            : activeTab === 'invitations'
+              ? `${pendingInvites} pending invitation${pendingInvites === 1 ? '' : 's'}`
+              : 'Build together, ship together'}
         actions={
           <Button size="sm" variant="accent" onClick={() => setShowCreate(!showCreate)} aria-expanded={showCreate}>
             {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             New project
           </Button>
         }
+      />
+
+      <TabRow
+        tabs={tabs}
+        value={activeTab}
+        onChange={setActiveTab}
       />
 
       {showCreate && (
@@ -146,21 +241,103 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      {isLoading ? (
+      {loading ? (
         <div className="grid gap-4 sm:grid-cols-2"><SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
       ) : error ? (
-        <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
-      ) : projects.length === 0 ? (
+        <ErrorState message={(error as Error).message} onRetry={() => activeTab === 'mine' ? refetchMine() : activeTab === 'completed' ? refetchCompleted() : refetchInvites()} />
+      ) : activeTab === 'mine' && allProjects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="No projects yet"
+          title="No active projects"
           hint="Create your first project above — teammates, skills, and momentum start here."
         />
+      ) : activeTab === 'completed' && allProjects.length === 0 ? (
+        <EmptyState
+          icon={Archive}
+          title="No completed projects"
+          hint="Projects you've completed will appear here for reference."
+        />
+      ) : activeTab === 'invitations' && myInvites.length === 0 ? (
+        <EmptyState
+          icon={Mail}
+          title="No invitations"
+          hint="When someone invites you to a project, it'll show up here."
+        />
+      ) : activeTab === 'discover' ? (
+        <DiscoverTab
+          query={discoverQuery}
+          setQuery={handleSearch}
+          results={discoverResults}
+          searchMutation={searchMutation}
+          myProjects={myProjects}
+          myInvites={myInvites}
+          invitePending={invitePending}
+          navigate={navigate}
+          handleInvite={handleInvite}
+        />
+      ) : activeTab === 'invitations' ? (
+        <div className="grid gap-4 sm:grid-cols-2 stagger">
+          {myInvites.map((inv, i) => (
+            <article
+              key={inv.id}
+              style={{ ['--stagger' as string]: i }}
+              className="group rounded-2xl border border-white/10 bg-er-800 shadow-card hover:shadow-card-hover hover:-translate-y-[2px] transition-all duration-200 overflow-hidden"
+            >
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
+                      <p className="font-display font-semibold text-[16px] text-ink-50 tracking-tight">{inv.projectName}</p>
+                      <Badge variant={inv.status === 'PENDING' ? 'accent' : inv.status === 'ACCEPTED' ? 'success' : 'outline'} size="sm">{inv.status}</Badge>
+                    </div>
+                    <p className="text-caption text-ink-400">Invited by {inv.inviterName} · {new Date(inv.createdAt).toLocaleDateString()}</p>
+                  </div>
+                </div>
+
+                {inv.status === 'PENDING' && (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="accent"
+                      onClick={() => respondInviteMutation.mutate({ inviteId: inv.id, action: 'ACCEPT' })}
+                      disabled={respondInviteMutation.isPending}
+                      loading={respondInviteMutation.isPending}
+                    >
+                      <Users className="h-3.5 w-3.5 mr-1.5" /> Accept
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => respondInviteMutation.mutate({ inviteId: inv.id, action: 'REJECT' })}
+                      disabled={respondInviteMutation.isPending}
+                      loading={respondInviteMutation.isPending}
+                    >
+                      <X className="h-3.5 w-3.5 mr-1.5" /> Reject
+                    </Button>
+                  </div>
+                )}
+
+                {inv.status === 'ACCEPTED' && (
+                  <div className="mt-3 pt-3 border-t border-white/10">
+                    <Link to={`/projects/${inv.projectId}`} className="inline-flex items-center gap-1.5 text-body-sm font-semibold text-er-300 hover:text-er-200">
+                      View Project <Clock className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                )}
+
+                {inv.status === 'REJECTED' && (
+                  <p className="text-body-sm text-ink-400 mt-3">Invitation declined</p>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 stagger">
-          {projects.map((p, i) => {
+          {allProjects.map((p, i) => {
             const { Icon, bar, chip } = domainStyle(p.domain)
             const skillList = (p.requiredSkills ?? '').split(',').map(s => s.trim()).filter(Boolean)
+            const isEnded = p.status === 'ENDED' || p.status === 'COMPLETED'
             return (
               <article
                 key={p.id}
@@ -175,8 +352,10 @@ export default function ProjectsPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-display font-semibold text-[16px] text-ink-50 tracking-tight">{p.name}</p>
-                        <Badge variant={p.status === 'ACTIVE' ? 'success' : 'outline'} size="sm">{p.status}</Badge>
+                        <Link to={`/projects/${p.id}`} className="font-display font-semibold text-[16px] text-ink-50 tracking-tight hover:text-er-300">
+                          {p.name}
+                        </Link>
+                        {statusBadge(p.status)}
                       </div>
                       <p className="text-caption text-ink-400 mt-0.5">{p.domain} · by {p.ownerName}</p>
                     </div>
@@ -185,7 +364,7 @@ export default function ProjectsPage() {
                   {skillList.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-3">
                       {skillList.slice(0, 5).map(s => (
-                        <span key={s} className="rounded-full bg-er-900 border border-white/10 px-2.5 py-0.5 text-micro font-medium text-er-300">{s}</span>
+                        <SkillChip key={s} skill={s} />
                       ))}
                       {skillList.length > 5 && (
                         <span className="text-micro text-ink-400 px-1 py-0.5">+{skillList.length - 5}</span>
@@ -208,60 +387,20 @@ export default function ProjectsPage() {
                         {p.members.length} member{p.members.length === 1 ? '' : 's'}
                       </span>
                     </div>
-                    {addMemberFor === p.id ? (
-                      <div className="flex flex-col gap-2 w-full max-w-[200px] relative">
-                        <div className="relative">
-                          <input
-                            value={memberSearch}
-                            onChange={e => {
-                              setMemberSearch(e.target.value)
-                              searchStudents(e.target.value)
-                            }}
-                            placeholder="Search teammate..."
-                            className="w-full rounded-lg border border-white/12 px-2 py-1.5 text-body-sm focus:outline-none focus:ring-2 focus:ring-er-500 pl-7"
-                          />
-                          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-400" />
-                        </div>
-                        {searchResults.length > 0 && (
-                          <div className="absolute z-10 w-full bg-er-800 border border-white/10 rounded-xl shadow-elevated overflow-hidden animate-slide-down top-full mt-1">
-                            {searchResults.map(s => (
-                              <button
-                                key={s.id}
-                                onClick={() => {
-                                  addMemberMutation.mutate({ projectId: p.id, studentId: s.id })
-                                }}
-                                className="w-full text-left px-3 py-2 hover:bg-er-900 flex items-center gap-2 transition-colors"
-                              >
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.06] text-er-300 text-[10px] font-bold">
-                                  {s.name.charAt(0).toUpperCase()}
-                                </span>
-                                <div className="min-w-0 overflow-hidden">
-                                  <p className="text-body-sm font-medium text-ink-50 truncate">{s.name}</p>
-                                  <p className="text-micro text-ink-400 truncate">{s.branch}</p>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        <div className="flex gap-1.5">
-                          <Button size="sm" variant="ghost" onClick={() => {
-                            setAddMemberFor(null);
-                            setMemberSearch('');
-                            setSearchResults([]);
-                          }}>Cancel</Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => setAddMemberFor(p.id)}
-                        className="inline-flex items-center gap-1 text-body-sm font-semibold text-ink-400 hover:text-er-300 transition-colors focus:outline-none focus:ring-2 focus:ring-er-500 rounded-lg px-2 py-1"
-                      >
-                        <UserPlus className="h-4 w-4" /> Invite
-                      </button>
-                    )}
+                    <Link
+                      to={`/projects/${p.id}`}
+                      className="inline-flex items-center gap-1 text-body-sm font-semibold text-ink-400 hover:text-er-300 transition-colors focus:outline-none focus:ring-2 focus:ring-er-500 rounded-lg px-2 py-1"
+                    >
+                      View
+                    </Link>
                   </div>
-                  {addMemberMutation.isError && addMemberFor === p.id && (
-                    <p className="text-body-sm text-red-300 mt-2" role="alert">{(addMemberMutation.error as Error).message}</p>
+                  {isEnded && p.endedAt && (
+                    <div className="mt-3 pt-3 border-t border-white/10 flex items-center gap-2 text-caption text-ink-400">
+                      <Clock className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>
+                        Ended {p.endedByName ? `by ${p.endedByName} ` : ''}on {new Date(p.endedAt).toLocaleDateString()}
+                      </span>
+                    </div>
                   )}
                 </div>
               </article>

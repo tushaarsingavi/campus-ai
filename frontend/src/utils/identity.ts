@@ -282,5 +282,5 @@ export const ROLE_LABELS: Record<Role, string> = {
 /** Where a role lands after signing in. */
 export const ROLE_HOME: Record<Role, string> = {
   student: '/home',
-  admin: '/home',
+  admin: '/admin',
 }

@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { EmptyState, ErrorState } from '../components/ui/PageState'
 import { Button } from '../components/ui/Button'
 import { useState } from 'react'
-import { Loader2, MapPin, CalendarDays, X } from 'lucide-react'
+import { Loader2, MapPin, CalendarDays, X, Clock } from 'lucide-react'
 
 interface EventDetail {
   id: number
@@ -142,10 +142,19 @@ export default function EventDetailPage() {
 
   const event = data
 
+  // Check if event is in the past
+  const isPastEvent = event.eventDate ? new Date(event.eventDate) < new Date() : false
+
   return (
     <div className="rounded-2xl border border-white/10 bg-er-800 shadow-card p-5 sm:p-6">
       <div className="flex flex-wrap gap-2 mb-4">
         {event.type && <Button variant="accent" size="sm">{event.type}</Button>}
+        {isPastEvent && (
+          <Button variant="ghost" size="sm" disabled className="text-er-500 border-er-500/50">
+            <Clock className="h-3 w-3 mr-1" aria-hidden="true" />
+            Event Ended
+          </Button>
+        )}
       </div>
 
       <div className="space-y-3">
@@ -309,6 +318,16 @@ export default function EventDetailPage() {
           >
             <X className="h-4 w-4" aria-hidden="true" />
             Leave Event
+          </Button>
+        ) : isPastEvent ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled
+            className="text-er-500 border-er-500/50"
+          >
+            <Clock className="h-4 w-4" aria-hidden="true" />
+            Event Ended
           </Button>
         ) : (
           <Button

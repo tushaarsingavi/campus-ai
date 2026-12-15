@@ -26,6 +26,10 @@ public class Team {
 
     private Long eventId;
 
+    /** Unique team code for joining the team (e.g., TEAM-ABC123) */
+    @Column(name = "code", unique = true, nullable = true)
+    private String code;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
@@ -54,6 +58,7 @@ public class Team {
     public String getStatus() { return status; }
     public LocalDateTime getFormedAt() { return formedAt; }
     public Long getEventId() { return eventId; }
+    public String getCode() { return code; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 
@@ -65,6 +70,7 @@ public class Team {
     public void setStatus(String status) { this.status = status; }
     public void setFormedAt(LocalDateTime formedAt) { this.formedAt = formedAt; }
     public void setEventId(Long eventId) { this.eventId = eventId; }
+    public void setCode(String code) { this.code = code; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

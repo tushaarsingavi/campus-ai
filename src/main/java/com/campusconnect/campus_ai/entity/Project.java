@@ -3,6 +3,7 @@ package com.campusconnect.campus_ai.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +24,7 @@ public class Project {
     // comma-separated, same format as Student.skills
     private String requiredSkills;
 
-    private String status; // ACTIVE or COMPLETED
+    private String status; // ACTIVE, COMPLETED, ENDED
 
     @ManyToOne
     @JoinColumn(name = "owner_id")
@@ -32,6 +33,13 @@ public class Project {
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
     private List<ProjectMember> members = new ArrayList<>();
+
+    // Project end tracking
+    private LocalDateTime endedAt;
+
+    @ManyToOne
+    @JoinColumn(name = "ended_by_id")
+    private Student endedBy;
 
     public Project() {}
 
@@ -52,6 +60,8 @@ public class Project {
     public String getStatus() { return status; }
     public Student getOwner() { return owner; }
     public List<ProjectMember> getMembers() { return members; }
+    public LocalDateTime getEndedAt() { return endedAt; }
+    public Student getEndedBy() { return endedBy; }
 
     public void setName(String name) { this.name = name; }
     public void setDescription(String description) { this.description = description; }
@@ -59,4 +69,6 @@ public class Project {
     public void setRequiredSkills(String requiredSkills) { this.requiredSkills = requiredSkills; }
     public void setStatus(String status) { this.status = status; }
     public void setOwner(Student owner) { this.owner = owner; }
+    public void setEndedAt(LocalDateTime endedAt) { this.endedAt = endedAt; }
+    public void setEndedBy(Student endedBy) { this.endedBy = endedBy; }
 }

@@ -41,10 +41,6 @@ const ALL: Role[] = ['student', 'admin']
  * declare the roles they belong to, and the sidebar filters on the signed-in
  * role.
  *
- * `Dashboard` is deliberately listed once per role with a distinct path rather
- * than as a single item, because the student, alumni and recruiter dashboards
- * are genuinely different screens.
- *
  * Admin/evaluation access is gated on the real ADMIN role — the backend checks
  * the JWT principal's role, and `RouteGuards.RequireRole` (reading `getRole()`
  * from the session snapshot) keeps those destinations to admins only.
@@ -53,17 +49,12 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Start',
     items: [
-      { path: '/home', label: 'Home', icon: LayoutDashboard, hint: 'Your campus at a glance' },
+      { path: '/home', label: 'Home', icon: LayoutDashboard, roles: ['student'], hint: 'Your campus at a glance' },
+      { path: '/admin', label: 'Home', icon: LayoutDashboard, roles: ['admin'], hint: 'Admin dashboard' },
       { path: '/search', label: 'Search', icon: Search, hint: 'People, projects, events, documents' },
     ],
   },
-  {
-    label: 'Your space',
-    items: [
-      { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['student'], hint: 'Your stats and activity' },
-    ],
-  },
-  {
+    {
     label: 'Campus life',
     items: [
       { path: '/community', label: 'Community', icon: Users, hint: 'Conversations across campus' },
@@ -116,7 +107,6 @@ export const PAGE_META: Record<string, { title: string; sub: string }> = {
   '/events': { title: 'Events', sub: 'Hackathons, workshops, gatherings' },
   '/profiles': { title: 'Member', sub: 'Campus profile' },
   '/skills-graph': { title: 'Skill Graph', sub: 'How your skills connect' },
-  '/dashboard': { title: 'Dashboard', sub: 'Your Campus Connect overview' },
   '/analytics': { title: 'Analytics', sub: 'The pulse of your campus' },
   '/eval': { title: 'Evaluation', sub: 'RAG and teammate research harness' },
   '/admin': { title: 'Admin', sub: 'Keep the community healthy' },

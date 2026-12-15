@@ -3,11 +3,13 @@ package com.campusconnect.campus_ai.service;
 import com.campusconnect.campus_ai.entity.Event;
 import com.campusconnect.campus_ai.entity.LookingForTeam;
 import com.campusconnect.campus_ai.entity.Student;
+import com.campusconnect.campus_ai.entity.Team;
 import com.campusconnect.campus_ai.entity.TeamApplication;
 import com.campusconnect.campus_ai.repository.EventRepository;
 import com.campusconnect.campus_ai.repository.LookingForTeamRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import com.campusconnect.campus_ai.repository.TeamApplicationRepository;
+import com.campusconnect.campus_ai.repository.TeamRepository;
 import com.campusconnect.campus_ai.service.NotificationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 @Service
@@ -27,18 +30,32 @@ public class LookingForTeamService {
     private final StudentRepository studentRepository;
     private final EventRepository eventRepository;
     private final TeamApplicationRepository teamApplicationRepository;
+    private final TeamRepository teamRepository;
     private final NotificationService notificationService;
 
     public LookingForTeamService(LookingForTeamRepository repository,
                                   StudentRepository studentRepository,
                                   EventRepository eventRepository,
                                   TeamApplicationRepository teamApplicationRepository,
+                                  TeamRepository teamRepository,
                                   NotificationService notificationService) {
         this.repository = repository;
         this.studentRepository = studentRepository;
         this.eventRepository = eventRepository;
         this.teamApplicationRepository = teamApplicationRepository;
+        this.teamRepository = teamRepository;
         this.notificationService = notificationService;
+    }
+
+    /** Generate a unique team code like TEAM-ABC123 */
+    private String generateTeamCode() {
+        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        Random random = new Random();
+        StringBuilder sb = new StringBuilder("TEAM-");
+        for (int i = 0; i < 6; i++) {
+            sb.append(chars.charAt(random.nextInt(chars.length())));
+        }
+        return sb.toString();
     }
 
     // ——— DTOs ———
@@ -57,6 +74,7 @@ public class LookingForTeamService {
             String status,
             Integer teamSize,
             Integer applicantsCount,
+            String teamCode,
             String createdAt,
             String updatedAt
     ) {}
@@ -91,6 +109,12 @@ public class LookingForTeamService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Requirement is required");
         }
 
+        // Generate unique team code
+        String teamCode;
+        do {
+            teamCode = generateTeamCode();
+        } while (repository.existsByTeamCode(teamCode));
+
         LookingForTeam post = new LookingForTeam();
         post.setStudent(student);
         post.setEvent(event);
@@ -101,6 +125,7 @@ public class LookingForTeamService {
         post.setYear(student.getYear());
         post.setTeamSize(req.teamSize() != null ? req.teamSize() : 4);
         post.setStatus("OPEN");
+        post.setTeamCode(teamCode);
 
         post = repository.save(post);
         return toDto(post);
@@ -189,6 +214,7 @@ public class LookingForTeamService {
                 p.getStatus(),
                 p.getTeamSize(),
                 applicantsCount,
+                p.getTeamCode(),
                 p.getCreatedAt() != null ? p.getCreatedAt().toString() : null,
                 p.getUpdatedAt() != null ? p.getUpdatedAt().toString() : null
         );
@@ -265,7 +291,8 @@ public class LookingForTeamService {
             String eventName,
             String postAuthorName,
             String postAuthorBranch,
-            Integer postAuthorYear
+            Integer postAuthorYear,
+            String teamCode
     ) {}
 
     public List<ApplicationDto> getApplicationsForPost(Long studentId, Long postId) {
@@ -315,7 +342,8 @@ public class LookingForTeamService {
                 post.getEventName(),
                 postAuthor.getName(),
                 postAuthor.getBranch(),
-                postAuthor.getYear()
+                postAuthor.getYear(),
+                post.getTeamCode()
         );
     }
 
@@ -352,6 +380,11 @@ public class LookingForTeamService {
         application.setStatus(newStatus);
         teamApplicationRepository.save(application);
 
+        // If application was accepted, create or update Team with the team code from the post
+        if ("ACCEPTED".equals(newStatus)) {
+            createOrUpdateTeamFromPost(application.getPost());
+        }
+
         // Notify applicant of status change
         String eventDisplayName = application.getPost().getEventName() != null ? application.getPost().getEventName() : "an event";
         String statusText = "ACCEPTED".equals(newStatus) ? "accepted" : "rejected";
@@ -383,5 +416,43 @@ public class LookingForTeamService {
 
         application.setStatus("WITHDRAWN");
         teamApplicationRepository.save(application);
+    }
+
+    /**
+     * Creates or updates a Team entity from a LookingForTeam post when applications are accepted.
+     * Uses the teamCode from the post as the team's join code.
+     */
+    @Transactional
+    protected void createOrUpdateTeamFromPost(LookingForTeam post) {
+        // Find existing team for this post (by teamCode and eventId)
+        Team team = null;
+        Long eventId = post.getEvent() != null ? post.getEvent().getId() : null;
+        if (eventId != null && post.getTeamCode() != null) {
+            team = teamRepository.findByCodeAndEventId(post.getTeamCode(), eventId).orElse(null);
+        }
+
+        if (team == null) {
+            // Create new team
+            team = new Team();
+            team.setName(post.getStudent().getName() + "'s Team");
+            team.setDescription(post.getRequirement());
+            team.setMaxMembers(post.getTeamSize());
+            team.setCurrentMembers(1); // Start with the post author
+            team.setStatus("FORMING");
+            team.setFormedAt(LocalDateTime.now());
+            team.setEventId(eventId);
+            team.setCode(post.getTeamCode());
+            team.setCreatedAt(LocalDateTime.now());
+            team.setUpdatedAt(LocalDateTime.now());
+            team = teamRepository.save(team);
+        }
+
+        // Update post status to FILLED if team is full
+        long acceptedCount = teamApplicationRepository.countByPostIdAndStatus(post.getId(), "ACCEPTED");
+        if (acceptedCount >= post.getTeamSize() - 1) {
+            post.setStatus("FILLED");
+            post.setUpdatedAt(LocalDateTime.now());
+            repository.save(post);
+        }
     }
 }

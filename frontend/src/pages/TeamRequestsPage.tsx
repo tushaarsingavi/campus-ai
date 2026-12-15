@@ -7,7 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { cn } from '../utils/cn'
-import { Search, Plus, X, Users, Mail, AlertTriangle, Send, Users as UsersIcon, XCircle, CheckCircle, Clock, UserCheck, FileText, FolderOpen } from 'lucide-react'
+import { Search, Plus, X, Users, Mail, AlertTriangle, Send, XCircle, CheckCircle, Clock, UserCheck, FileText, FolderOpen } from 'lucide-react'
 
 // ============ Types ============
 
@@ -25,6 +25,7 @@ interface TeamRequestPost {
   status: string
   teamSize: number
   applicantsCount: number
+  teamCode: string | null
   createdAt: string | null
   updatedAt: string | null
 }
@@ -66,6 +67,7 @@ interface MyApplication {
   status: string // APPLIED, ACCEPTED, REJECTED, WITHDRAWN
   message: string | null
   createdAt: string | null
+  teamCode: string | null
 }
 
 type Tab = 'open' | 'my-applications' | 'my-teams' | 'my-posts'
@@ -118,44 +120,27 @@ function eventTag(eventName: string | null) {
 
 // ============ Components ============
 
-function RequestCard({ post, onApply }: { post: TeamRequestPost; onApply: () => void }) {
+function HorizontalRequestCard({ post, onApply }: { post: TeamRequestPost; onApply: () => void }) {
   const skillList = (post.skills ?? '').split(',').map(s => s.trim()).filter(Boolean)
   const teamInfo = teamSizeBlock(post.teamSize, post.applicantsCount, post.status)
 
   return (
     <article
       className={cn(
-        'rounded-2xl border bg-er-800 shadow-card hover:shadow-card-hover hover:-translate-y-[2px] transition-all duration-200 overflow-hidden',
+        'rounded-2xl border bg-er-800 shadow-card hover:shadow-card-hover hover:border-er-500/30 transition-all duration-200 p-4',
         post.status === 'OPEN' ? 'border-white/10' : 'border-white/5 opacity-70'
       )}
     >
-      <div className="flex">
-        {/* Left accent block - like EventsPage date block */}
-        <div
-          className={cn(
-            'flex flex-col items-center justify-center w-[72px] flex-shrink-0 border-r',
-            teamInfo.isOpen
-              ? 'bg-gradient-to-b from-er-500 to-er-600 text-white border-transparent'
-              : 'bg-er-900 border-white/10 text-ink-400'
-          )}
-          aria-label={`Team status: ${teamInfo.label}`}
-        >
-          <span className={cn('font-display font-bold text-[28px] leading-none tabular-nums', teamInfo.isOpen ? 'text-white' : 'text-ink-50')}>
-            {teamInfo.filled}
-          </span>
-          <span className={cn('text-micro font-medium tracking-widest', teamInfo.isOpen ? 'text-white/80' : 'text-ink-400')}>
-            {teamInfo.teamSize}
-          </span>
-          <UsersIcon className={cn('h-5 w-5 mt-1', teamInfo.isOpen ? 'text-white/60' : 'text-ink-400')} aria-hidden="true" />
+      <div className="flex items-start gap-4">
+        {/* Leader Avatar - Left */}
+        <div className="h-12 w-12 rounded-full bg-gradient-to-br from-er-500 to-er-600 flex items-center justify-center text-white font-display font-bold text-[16px] flex-shrink-0" aria-hidden="true">
+          {post.studentName.charAt(0).toUpperCase()}
         </div>
 
-        {/* Right content */}
-        <div className="min-w-0 flex-1 p-5">
-          <div className="flex items-start justify-between gap-3 mb-3">
+        {/* Content - Middle */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-br from-er-500 to-er-600 flex items-center justify-center text-white font-display font-bold text-body-sm flex-shrink-0" aria-hidden="true">
-                {post.studentName.charAt(0).toUpperCase()}
-              </div>
               <div className="min-w-0">
                 <p className="text-body-sm font-bold text-ink-50 truncate">{post.studentName}</p>
                 <p className="text-caption text-ink-400 flex items-center gap-1.5">
@@ -165,42 +150,48 @@ function RequestCard({ post, onApply }: { post: TeamRequestPost; onApply: () => 
               </div>
             </div>
 
-            {/* Status badge - top right like EventsPage type badge */}
+            {/* Team Size Badge - Right */}
             <span className={cn(
-              'rounded-full border px-2 py-0.5 text-micro font-semibold flex-shrink-0',
+              'rounded-full border px-2 py-0.5 text-micro font-semibold flex-shrink-0 whitespace-nowrap',
               teamInfo.variant
             )}>
               {teamInfo.label}
             </span>
           </div>
 
+          {/* Event Tag */}
           {post.eventName && (
-            <div className="mb-3 flex items-center gap-1.5 flex-wrap">
+            <div className="mb-2 flex items-center gap-1.5 flex-wrap">
               {eventTag(post.eventName)}
             </div>
           )}
 
-          <div className="mb-4">
+          {/* Requirement */}
+          <div className="mb-3">
             <p className="text-body-sm font-semibold text-ink-50 mb-1 flex items-center gap-1.5">
               <Mail className="h-3.5 w-3.5 text-er-400" /> Looking for:
             </p>
-            <p className="text-body-sm text-ink-300 leading-relaxed">{post.requirement}</p>
+            <p className="text-body-sm text-ink-300 leading-relaxed line-clamp-2">{post.requirement}</p>
           </div>
 
+          {/* Skills */}
           {skillList.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-5">
+            <div className="flex flex-wrap gap-1.5 mb-3">
               {skillList.map(s => (
-                <span key={s} className="rounded-full bg-er-900 border border-white/10 px-2.5 py-0.5 text-micro font-medium text-er-300">
+                <span key={s} className="rounded-full bg-er-900 border border-white/10 px-2 py-0.5 text-micro font-medium text-er-300 whitespace-nowrap">
                   {s}
                 </span>
               ))}
             </div>
           )}
+        </div>
 
+        {/* Apply Button - Right */}
+        <div className="flex flex-col items-end flex-shrink-0 min-w-[140px]">
           <Button
             size="sm"
             variant={post.status === 'OPEN' ? 'accent' : 'outline'}
-            className="w-full"
+            className="w-full whitespace-nowrap"
             onClick={onApply}
             disabled={post.status !== 'OPEN'}
           >
@@ -212,41 +203,27 @@ function RequestCard({ post, onApply }: { post: TeamRequestPost; onApply: () => 
   )
 }
 
-function MyPostCard({ post, onViewApplications }: { post: TeamRequestPost; onViewApplications: () => void }) {
+function HorizontalMyPostCard({ post, onViewApplications }: { post: TeamRequestPost; onViewApplications: () => void }) {
   const skillList = (post.skills ?? '').split(',').map(s => s.trim()).filter(Boolean)
   const teamInfo = teamSizeBlock(post.teamSize, post.applicantsCount, post.status)
 
   return (
     <article
       className={cn(
-        'rounded-2xl border bg-er-800 shadow-card hover:shadow-card-hover hover:-translate-y-[2px] transition-all duration-200 overflow-hidden',
+        'rounded-2xl border bg-er-800 shadow-card hover:shadow-card-hover hover:border-er-500/30 transition-all duration-200 p-4',
         post.status === 'OPEN' ? 'border-white/10' : 'border-white/5 opacity-70'
       )}
     >
-      <div className="flex">
-        <div
-          className={cn(
-            'flex flex-col items-center justify-center w-[72px] flex-shrink-0 border-r',
-            teamInfo.isOpen
-              ? 'bg-gradient-to-b from-er-500 to-er-600 text-white border-transparent'
-              : 'bg-er-900 border-white/10 text-ink-400'
-          )}
-        >
-          <span className={cn('font-display font-bold text-[28px] leading-none tabular-nums', teamInfo.isOpen ? 'text-white' : 'text-ink-50')}>
-            {teamInfo.filled}
-          </span>
-          <span className={cn('text-micro font-medium tracking-widest', teamInfo.isOpen ? 'text-white/80' : 'text-ink-400')}>
-            {teamInfo.teamSize}
-          </span>
-          <UsersIcon className={cn('h-5 w-5 mt-1', teamInfo.isOpen ? 'text-white/60' : 'text-ink-400')} aria-hidden="true" />
+      <div className="flex items-start gap-4">
+        {/* Avatar - Left */}
+        <div className="h-12 w-12 rounded-full bg-gradient-to-br from-er-500 to-er-600 flex items-center justify-center text-white font-display font-bold text-[16px] flex-shrink-0" aria-hidden="true">
+          {post.studentName.charAt(0).toUpperCase()}
         </div>
 
-        <div className="min-w-0 flex-1 p-5">
-          <div className="flex items-start justify-between gap-3 mb-3">
+        {/* Content - Middle */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-full bg-gradient-to-br from-er-500 to-er-600 flex items-center justify-center text-white font-display font-bold text-body-sm flex-shrink-0" aria-hidden="true">
-                {post.studentName.charAt(0).toUpperCase()}
-              </div>
               <div className="min-w-0">
                 <p className="text-body-sm font-bold text-ink-50 truncate">{post.studentName} <span className="font-normal text-ink-400">(You)</span></p>
                 <p className="text-caption text-ink-400 flex items-center gap-1.5">
@@ -256,116 +233,148 @@ function MyPostCard({ post, onViewApplications }: { post: TeamRequestPost; onVie
               </div>
             </div>
 
+            {/* Team Size Badge - Right */}
             <span className={cn(
-              'rounded-full border px-2 py-0.5 text-micro font-semibold flex-shrink-0',
+              'rounded-full border px-2 py-0.5 text-micro font-semibold flex-shrink-0 whitespace-nowrap',
               teamInfo.variant
             )}>
               {teamInfo.label}
             </span>
           </div>
 
+          {/* Event Tag */}
           {post.eventName && (
-            <div className="mb-3 flex items-center gap-1.5 flex-wrap">
+            <div className="mb-2 flex items-center gap-1.5 flex-wrap">
               {eventTag(post.eventName)}
             </div>
           )}
 
-          <div className="mb-4">
+          {/* Requirement */}
+          <div className="mb-3">
             <p className="text-body-sm font-semibold text-ink-50 mb-1 flex items-center gap-1.5">
               <Mail className="h-3.5 w-3.5 text-er-400" /> Looking for:
             </p>
-            <p className="text-body-sm text-ink-300 leading-relaxed">{post.requirement}</p>
+            <p className="text-body-sm text-ink-300 leading-relaxed line-clamp-2">{post.requirement}</p>
           </div>
 
+          {/* Skills */}
           {skillList.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-5">
+            <div className="flex flex-wrap gap-1.5 mb-3">
               {skillList.map(s => (
-                <span key={s} className="rounded-full bg-er-900 border border-white/10 px-2.5 py-0.5 text-micro font-medium text-er-300">
+                <span key={s} className="rounded-full bg-er-900 border border-white/10 px-2 py-0.5 text-micro font-medium text-er-300 whitespace-nowrap">
                   {s}
                 </span>
               ))}
             </div>
           )}
 
-          <div className="flex gap-2">
+          {/* Team Code - Show when post has been accepted/filled */}
+          {post.teamCode && (
+            <div className="mb-3 p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/25">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-emerald-300" />
+                  <span className="text-body-sm font-medium text-emerald-300">Team Code</span>
+                </div>
+                <code className="font-mono text-body-sm font-bold text-emerald-200 bg-emerald-500/20 px-2 py-1 rounded">{post.teamCode}</code>
+              </div>
+              <p className="text-caption text-emerald-300/80 mt-1">Share this code with teammates to join via Events page</p>
+            </div>
+          )}
+        </div>
+
+        {/* Actions - Right */}
+        <div className="flex flex-col items-end gap-2 flex-shrink-0 min-w-[160px]">
+          <Button
+            size="sm"
+            variant={post.applicantsCount > 0 ? 'accent' : 'outline'}
+            className="w-full whitespace-nowrap"
+            onClick={onViewApplications}
+            disabled={post.applicantsCount === 0}
+          >
+            <FileText className="h-4 w-4 mr-1" /> Applications ({post.applicantsCount})
+          </Button>
+          {post.status === 'OPEN' && (
             <Button
               size="sm"
-              variant={post.applicantsCount > 0 ? 'accent' : 'outline'}
-              className="flex-1"
-              onClick={onViewApplications}
-              disabled={post.applicantsCount === 0}
+              variant="outline"
+              className="w-full whitespace-nowrap"
+              onClick={() => {}}
             >
-              <FileText className="h-4 w-4 mr-1" /> Applications ({post.applicantsCount})
+              <XCircle className="h-4 w-4 mr-1" /> Close
             </Button>
-            {post.status === 'OPEN' && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex-1"
-                onClick={() => {}}
-              >
-                <XCircle className="h-4 w-4 mr-1" /> Close
-              </Button>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </article>
   )
 }
 
-function MyApplicationCard({ app, onWithdraw, onViewTeam }: { app: MyApplication; onWithdraw: () => void; onViewTeam?: () => void }) {
+function HorizontalMyApplicationCard({ app, onWithdraw, onViewTeam }: { app: MyApplication; onWithdraw: () => void; onViewTeam?: () => void }) {
   const canWithdraw = app.status === 'APPLIED'
   const isAccepted = app.status === 'ACCEPTED'
 
   return (
-    <article className="rounded-2xl border border-white/10 bg-er-800 shadow-card hover:border-white/15 transition-all duration-200 p-5">
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-10 w-10 rounded-full bg-gradient-to-br from-er-500 to-er-600 flex items-center justify-center text-white font-display font-bold text-body-sm flex-shrink-0" aria-hidden="true">
-            {app.postAuthorName.charAt(0).toUpperCase()}
+    <article className="rounded-2xl border border-white/10 bg-er-800 shadow-card hover:border-white/15 hover:border-er-500/20 transition-all duration-200 p-4">
+      <div className="flex items-start gap-4">
+        {/* Team Leader Avatar - Left */}
+        <div className="h-12 w-12 rounded-full bg-gradient-to-br from-er-500 to-er-600 flex items-center justify-center text-white font-display font-bold text-[16px] flex-shrink-0" aria-hidden="true">
+          {app.postAuthorName.charAt(0).toUpperCase()}
+        </div>
+
+        {/* Content - Middle */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="min-w-0">
+                <p className="text-body-sm font-bold text-ink-50 truncate">{app.postAuthorName}</p>
+                <p className="text-caption text-ink-400 flex items-center gap-1.5">
+                  <Users className="h-3 w-3" />
+                  {app.postAuthorBranch ?? 'N/A'} · {app.postAuthorYear ? `${app.postAuthorYear} Year` : 'N/A'}
+                </p>
+              </div>
+            </div>
+
+            {/* Status Badge - Right */}
+            {statusBadge(app.status)}
           </div>
-          <div className="min-w-0">
-            <p className="text-body-sm font-bold text-ink-50 truncate">{app.postAuthorName}</p>
-            <p className="text-caption text-ink-400 flex items-center gap-1.5">
-              <Users className="h-3 w-3" />
-              {app.postAuthorBranch ?? 'N/A'} · {app.postAuthorYear ? `${app.postAuthorYear} Year` : 'N/A'}
-            </p>
+
+          {/* Event Tag */}
+          {app.eventName && (
+            <div className="mb-2 flex items-center gap-1.5 flex-wrap">
+              {eventTag(app.eventName)}
+            </div>
+          )}
+
+          {/* Post Title */}
+          <p className="text-body-sm font-semibold text-ink-50 mb-1">{app.postTitle}</p>
+
+          {/* Message */}
+          {app.message && (
+            <div className="mt-2 p-2 rounded-xl bg-er-900 border border-white/5">
+              <p className="text-micro text-ink-500 mb-0.5">Your message:</p>
+              <p className="text-body-sm text-ink-300 line-clamp-2">{app.message}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Actions - Right */}
+        <div className="flex flex-col items-end gap-1 flex-shrink-0 min-w-[140px]">
+          <span className="text-caption text-ink-400 flex items-center gap-1 whitespace-nowrap">
+            <Clock className="h-3 w-3" /> Applied {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : 'recently'}
+          </span>
+          <div className="flex items-center gap-2 w-full">
+            {canWithdraw && (
+              <Button size="sm" variant="outline" onClick={onWithdraw} className="flex-1 whitespace-nowrap">
+                <XCircle className="h-3 w-3 mr-1" /> Withdraw
+              </Button>
+            )}
+            {isAccepted && onViewTeam && (
+              <Button size="sm" variant="accent" onClick={onViewTeam} className="flex-1 whitespace-nowrap">
+                <UserCheck className="h-3 w-3 mr-1" /> View Team
+              </Button>
+            )}
           </div>
-        </div>
-        {statusBadge(app.status)}
-      </div>
-
-      {app.eventName && (
-        <div className="mb-3 flex items-center gap-1.5 flex-wrap">
-          {eventTag(app.eventName)}
-        </div>
-      )}
-
-      <p className="text-body-sm font-semibold text-ink-50 mb-1">{app.postTitle}</p>
-
-      {app.message && (
-        <div className="mt-3 p-3 rounded-xl bg-er-900 border border-white/5">
-          <p className="text-micro text-ink-500 mb-1">Your message:</p>
-          <p className="text-body-sm text-ink-300">{app.message}</p>
-        </div>
-      )}
-
-      <div className="flex items-center gap-2 mt-4 pt-3 border-t border-white/10">
-        <span className="text-caption text-ink-400 flex items-center gap-1">
-          <Clock className="h-3 w-3" /> Applied {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : 'recently'}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {canWithdraw && (
-            <Button size="sm" variant="outline" onClick={onWithdraw}>
-              <XCircle className="h-3 w-3 mr-1" /> Withdraw
-            </Button>
-          )}
-          {isAccepted && onViewTeam && (
-            <Button size="sm" variant="accent" onClick={onViewTeam}>
-              <UserCheck className="h-3 w-3 mr-1" /> View Team
-            </Button>
-          )}
         </div>
       </div>
     </article>
@@ -925,7 +934,7 @@ export default function TeamRequestsPage() {
           </div>
 
           {isLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-3">
               <SkeletonCard /><SkeletonCard /><SkeletonCard />
               <SkeletonCard /><SkeletonCard /><SkeletonCard />
             </div>
@@ -938,9 +947,9 @@ export default function TeamRequestsPage() {
               hint={search ? 'Try different keywords or post your own request.' : 'Be the first to post a team request for an upcoming hackathon!'}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 stagger">
+            <div className="space-y-3 stagger">
               {filteredPosts.map((post) => (
-                <RequestCard
+                <HorizontalRequestCard
                   key={post.id}
                   post={post}
                   onApply={() => handleApply(post)}
@@ -952,7 +961,7 @@ export default function TeamRequestsPage() {
       )}
 
       {activeTab === 'my-applications' && (
-        <div className="space-y-4 stagger">
+        <div className="space-y-3 stagger">
           {myAppsLoading ? (
             <div className="space-y-3"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
           ) : myApplications.length === 0 ? (
@@ -964,7 +973,7 @@ export default function TeamRequestsPage() {
           ) : (
             <>
               {myApplications.map((app) => (
-                <MyApplicationCard
+                <HorizontalMyApplicationCard
                   key={app.id}
                   app={app}
                   onWithdraw={() => handleWithdraw(app.id)}
@@ -977,7 +986,7 @@ export default function TeamRequestsPage() {
       )}
 
       {activeTab === 'my-teams' && (
-        <div className="space-y-4 stagger">
+        <div className="space-y-3 stagger">
           {myAppsLoading ? (
             <div className="space-y-3"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
           ) : myTeams.length === 0 ? (
@@ -991,36 +1000,54 @@ export default function TeamRequestsPage() {
               {myTeams.map((app) => (
                 <article
                   key={app.id}
-                  className="rounded-2xl border border-white/10 bg-er-800 shadow-card hover:border-white/15 hover:border-er-500/20 transition-all duration-200 p-5"
+                  className="rounded-2xl border border-white/10 bg-er-800 shadow-card hover:border-white/15 hover:border-er-500/20 transition-all duration-200 p-4"
                 >
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center text-white font-display font-bold text-body-sm flex-shrink-0" aria-hidden="true">
-                        <UserCheck className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-body-sm font-bold text-ink-50 truncate">{app.postTitle}</p>
-                        <p className="text-caption text-ink-400 flex items-center gap-1.5">
-                          <Users className="h-3 w-3" />
-                          {app.postAuthorName} · {app.eventName ?? 'No event'}
-                        </p>
-                      </div>
+                  <div className="flex items-start gap-4">
+                    <div className="h-12 w-12 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center text-white font-display font-bold text-[16px] flex-shrink-0" aria-hidden="true">
+                      <UserCheck className="h-5 w-5" />
                     </div>
-                    {statusBadge(app.status)}
-                  </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3 mb-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="min-w-0">
+                            <p className="text-body-sm font-bold text-ink-50 truncate">{app.postTitle}</p>
+                            <p className="text-caption text-ink-400 flex items-center gap-1.5">
+                              <Users className="h-3 w-3" />
+                              {app.postAuthorName} · {app.eventName ?? 'No event'}
+                            </p>
+                          </div>
+                        </div>
+                        {statusBadge(app.status)}
+                      </div>
 
-                  {app.eventName && (
-                    <div className="mb-3 flex items-center gap-1.5 flex-wrap">
-                      {eventTag(app.eventName)}
+                      {app.eventName && (
+                        <div className="mb-3 flex items-center gap-1.5 flex-wrap">
+                          {eventTag(app.eventName)}
+                        </div>
+                      )}
+
+                      <p className="text-body-sm text-ink-300 mb-3">{app.postAuthorName}'s team</p>
+
+                      <div className="flex items-center gap-2 pt-3 border-t border-white/10">
+                        <span className="text-caption text-emerald-300 flex items-center gap-1">
+                          <CheckCircle className="h-3 w-3" /> Accepted on {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : 'recently'}
+                        </span>
+                      </div>
+
+                      {/* Team Code - Show if available from the post */}
+                      {app.teamCode && (
+                        <div className="mt-3 p-3 rounded-xl bg-emerald-500/12 border border-emerald-500/25">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Users className="h-4 w-4 text-emerald-300" />
+                              <span className="text-body-sm font-medium text-emerald-300">Team Code</span>
+                            </div>
+                            <code className="font-mono text-body-sm font-bold text-emerald-200 bg-emerald-500/20 px-2 py-1 rounded">{app.teamCode}</code>
+                          </div>
+                          <p className="text-caption text-emerald-300/80 mt-1">Share this code with teammates to join via Events page</p>
+                        </div>
+                      )}
                     </div>
-                  )}
-
-                  <p className="text-body-sm text-ink-300 mb-3">{app.postAuthorName}'s team</p>
-
-                  <div className="flex items-center gap-2 pt-3 border-t border-white/10">
-                    <span className="text-caption text-emerald-300 flex items-center gap-1">
-                      <CheckCircle className="h-3 w-3" /> Accepted on {app.createdAt ? new Date(app.createdAt).toLocaleDateString() : 'recently'}
-                    </span>
                   </div>
                 </article>
               ))}
@@ -1039,7 +1066,7 @@ export default function TeamRequestsPage() {
           </div>
 
           {myPostsLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-3">
               <SkeletonCard /><SkeletonCard /><SkeletonCard />
               <SkeletonCard /><SkeletonCard /><SkeletonCard />
             </div>
@@ -1050,9 +1077,9 @@ export default function TeamRequestsPage() {
               hint="Create your first team request to find teammates."
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 stagger">
+            <div className="space-y-3 stagger">
               {myPosts.map((post) => (
-                <MyPostCard
+                <HorizontalMyPostCard
                   key={post.id}
                   post={post}
                   onViewApplications={() => handleViewApplications(post)}

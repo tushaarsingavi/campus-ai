@@ -2,14 +2,36 @@ import { useState } from 'react'
 import { PageContainer } from '../components/ui/PageContainer'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import type { Document, Event as CampusEvent } from '../types'
+import type { Document, Event as CampusEvent, AdminDashboardData } from '../types'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { PageHeader, EmptyState, ErrorState, SkeletonCard } from '../components/ui/PageState'
+import { StatGrid, StatTile } from '../components/ui/Stat'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
-import { ShieldAlert, Eye, EyeOff, Trash2, FileText, ShieldCheck, Flag, CalendarPlus } from 'lucide-react'
+import { ShieldAlert, Eye, EyeOff, Trash2, FileText, ShieldCheck, Flag, CalendarPlus, Users, FolderKanban, Award, Clock, CheckCircle, XCircle, CalendarDays } from 'lucide-react'
 import { cn } from '../utils/cn'
+import { IconChip } from '../components/ui/Chip'
+import { Panel } from '../components/ui/Panel'
+
+function statusBadge(status: string) {
+  const s = (status ?? '').toUpperCase()
+  if (s === 'PENDING' || s === 'HIDDEN') return <Badge variant="warning" size="sm">Pending</Badge>
+  if (s === 'APPROVED' || s === 'ACTIVE') return <Badge variant="success" size="sm">Approved</Badge>
+  if (s === 'REJECTED' || s === 'DISMISSED') return <Badge variant="danger" size="sm">Rejected</Badge>
+  if (s === 'COMPLETED' || s === 'ENDED') return <Badge variant="info" size="sm">{s}</Badge>
+  return <Badge variant="default" size="sm">{s}</Badge>
+}
+
+function typeIcon(type: string) {
+  const t = (type ?? '').toUpperCase()
+  if (t.includes('HACK')) return <span className="text-er-300">Hackathon</span>
+  if (t.includes('WORKSHOP')) return <span className="text-er-300">Workshop</span>
+  if (t.includes('SEMINAR')) return <span className="text-er-300">Seminar</span>
+  if (t.includes('NETWORK')) return <span className="text-er-300">Networking</span>
+  if (t.includes('PLACEMENT')) return <span className="text-er-300">Placement</span>
+  return <span className="text-er-300">{type}</span>
+}
 
 interface ReportDto {
   id: number
@@ -54,11 +76,17 @@ export default function AdminPage() {
     queryFn: () => api.get<CampusEvent[]>('/events/admin/all'),
   })
 
+  const { data: dashboard = { stats: { totalStudents: 0, activeProjects: 0, completedProjects: 0, totalEvents: 0, pendingEventApprovals: 0, approvedEvents: 0, rejectedEvents: 0 }, recentStudents: [], recentProjects: [], recentEvents: [] }, isLoading: dashboardLoading } = useQuery<AdminDashboardData>({
+    queryKey: ['admin-dashboard'],
+    queryFn: () => api.get<AdminDashboardData>('/admin/dashboard'),
+  })
+
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['reports'] })
     queryClient.invalidateQueries({ queryKey: ['report-stats'] })
     queryClient.invalidateQueries({ queryKey: ['admin-docs'] })
     queryClient.invalidateQueries({ queryKey: ['admin-events'] })
+    queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
   }
 
   const resolveMutation = useMutation({
@@ -117,9 +145,217 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* ——— Admin Dashboard Summary ——— */}
+      {dashboard.stats ? (
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 mb-5" role="region" aria-label="Admin dashboard statistics">
+          <StatTile
+            icon={Users}
+            tint="brand"
+            label="Total Students"
+            value={dashboard.stats.totalStudents}
+          />
+          <StatTile
+            icon={FolderKanban}
+            tint="teal"
+            label="Active Projects"
+            value={dashboard.stats.activeProjects}
+          />
+          <StatTile
+            icon={Award}
+            tint="amber"
+            label="Completed Projects"
+            value={dashboard.stats.completedProjects}
+          />
+          <StatTile
+            icon={CalendarDays}
+            tint="sky"
+            label="Total Events"
+            value={dashboard.stats.totalEvents}
+          />
+          <StatTile
+            icon={Clock}
+            tint="amber"
+            label="Pending Approvals"
+            value={dashboard.stats.pendingEventApprovals}
+            hint={dashboard.stats.pendingEventApprovals > 0 ? 'Events awaiting review' : 'All caught up'}
+          />
+          <StatTile
+            icon={CheckCircle}
+            tint="emerald"
+            label="Approved Events"
+            value={dashboard.stats.approvedEvents}
+          />
+          <StatTile
+            icon={XCircle}
+            tint="rose"
+            label="Rejected Events"
+            value={dashboard.stats.rejectedEvents}
+          />
+        </div>
+      ) : dashboardLoading ? (
+        <StatGrid>
+          {[0, 1, 2, 3, 4, 5, 6].map(i => <SkeletonCard key={i} />)}
+        </StatGrid>
+      ) : null}
+
       {anyError && (
         <p className="mb-4" role="alert"><Badge variant="danger">{(anyError as Error).message}</Badge></p>
       )}
+
+      {/* ——— Recent Activity ——— */}
+      {dashboard.recentStudents?.length > 0 || dashboard.recentProjects?.length > 0 || dashboard.recentEvents?.length > 0 || dashboardLoading ? (
+        <div className="grid gap-4 lg:grid-cols-2 mt-6">
+          {/* Recent Students */}
+          <Panel>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <IconChip icon={Users} fill="ghost" size="md" />
+                <h3 className="font-display font-semibold text-[16px] text-ink-50">Recent Students</h3>
+              </div>
+            </div>
+            {dashboardLoading ? (
+              <div className="space-y-2"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
+            ) : dashboard.recentStudents?.length === 0 ? (
+              <p className="text-body-sm text-ink-400 py-4 text-center">No students yet</p>
+            ) : (
+              <div className="space-y-2">
+                {dashboard.recentStudents.map((s, i) => (
+                  <div
+                    key={s.id}
+                    className={cn(
+                      'rounded-xl border p-3 transition-colors',
+                      i === 0 ? 'border-er-500/25 bg-er-500/5' : 'border-white/10 bg-er-800 hover:bg-white/[0.04]'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-er-900 border border-white/10 flex-shrink-0">
+                          <Users className="h-4 w-4 text-er-300" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-medium text-body-sm text-ink-50 truncate">{s.name}</p>
+                          <p className="text-caption text-ink-400 truncate flex items-center gap-1.5">
+                            {s.branch && <span>{s.branch}</span>}
+                            {s.branch && s.year && <span aria-hidden="true">·</span>}
+                            {s.year && <span>Year {s.year}</span>}
+                            {(s.branch || s.year) && s.availability && <span aria-hidden="true">·</span>}
+                            {s.availability && (
+                              <span className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-micro font-medium text-emerald-300 bg-emerald-500/12">
+                                <span className="relative h-1 w-1 rounded-full bg-emerald-400" aria-hidden="true" />
+                                {s.availability}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant="default" size="sm">#{s.id}</Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          {/* Recent Projects */}
+          <Panel className="lg:col-span-2">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <IconChip icon={FolderKanban} fill="ghost" size="md" />
+                <h3 className="font-display font-semibold text-[16px] text-ink-50">Recent Projects</h3>
+              </div>
+            </div>
+            {dashboardLoading ? (
+              <div className="space-y-2"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
+            ) : dashboard.recentProjects?.length === 0 ? (
+              <p className="text-body-sm text-ink-400 py-4 text-center">No projects yet</p>
+            ) : (
+              <div className="space-y-2">
+                {dashboard.recentProjects.map((p, i) => (
+                  <div
+                    key={p.id}
+                    className={cn(
+                      'rounded-xl border p-3 transition-colors',
+                      i === 0 ? 'border-er-500/25 bg-er-500/5' : 'border-white/10 bg-er-800 hover:bg-white/[0.04]'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-er-900 border border-white/10 flex-shrink-0">
+                          <FolderKanban className="h-4 w-4 text-er-300" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-medium text-body-sm text-ink-50 truncate">{p.name}</p>
+                          <p className="text-caption text-ink-400 truncate flex items-center gap-1.5">
+                            {p.domain && <span>{p.domain}</span>}
+                            {p.domain && <span aria-hidden="true">·</span>}
+                            {statusBadge(p.status)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-caption text-ink-400">Owner: {p.ownerName ?? 'Unknown'}</p>
+                        <Badge variant="default" size="sm">#{p.id}</Badge>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          {/* Recent Events */}
+          <Panel className="lg:col-span-2 mt-4">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <IconChip icon={CalendarDays} fill="ghost" size="md" />
+                <h3 className="font-display font-semibold text-[16px] text-ink-50">Recent Events</h3>
+              </div>
+            </div>
+            {dashboardLoading ? (
+              <div className="space-y-2"><SkeletonCard /><SkeletonCard /><SkeletonCard /></div>
+            ) : dashboard.recentEvents?.length === 0 ? (
+              <p className="text-body-sm text-ink-400 py-4 text-center">No events yet</p>
+            ) : (
+              <div className="space-y-2">
+                {dashboard.recentEvents.map((e, i) => (
+                  <div
+                    key={e.id}
+                    className={cn(
+                      'rounded-xl border p-3 transition-colors',
+                      i === 0 ? 'border-er-500/25 bg-er-500/5' : 'border-white/10 bg-er-800 hover:bg-white/[0.04]'
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-er-900 border border-white/10 flex-shrink-0">
+                          <CalendarDays className="h-4 w-4 text-er-300" aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-medium text-body-sm text-ink-50 truncate">{e.title}</p>
+                          <p className="text-caption text-ink-400 truncate flex items-center gap-1.5">
+                            {e.eventDate && (
+                              <span className="flex items-center gap-1">
+                                <Clock className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+                                {new Date(e.eventDate).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                              </span>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            {typeIcon(e.type)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {statusBadge(e.status)}
+                        <Badge variant="default" size="sm">#{e.id}</Badge>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      ) : null}
 
       <section aria-label="Moderation queue" className="rounded-2xl border border-white/10 bg-er-800 shadow-card overflow-hidden mb-5">
         <div className="px-5 pt-5 pb-4 border-b border-white/10 bg-white/[0.04]">

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.Locale;
 
 /**
  * Authentication Service for real accounts.
@@ -144,4 +145,32 @@ public class AuthService {
 
     /** A successful authentication: the signed token plus the account it belongs to. */
     public record AuthResult(String token, User user) {}
+
+    @Transactional
+    public User updateEmail(Long userId, String newEmail) {
+        String normalizedEmail = newEmail.trim().toLowerCase(Locale.ROOT);
+        if (userRepository.findByEmail(normalizedEmail).isPresent()) {
+            throw new IllegalArgumentException("Email already registered");
+        }
+        userRepository.updateEmailById(userId, normalizedEmail);
+        return userRepository.findById(userId).orElseThrow();
+    }
+
+    @Transactional
+    public User updatePasswordHash(Long userId, String newPasswordHash) {
+        userRepository.updatePasswordHashById(userId, newPasswordHash);
+        return userRepository.findById(userId).orElseThrow();
+    }
+
+    @Transactional
+    public User updateFullName(Long userId, String fullName) {
+        userRepository.updateFullNameById(userId, fullName.trim());
+        return userRepository.findById(userId).orElseThrow();
+    }
+
+    @Transactional
+    public User updateEnabled(Long userId, boolean enabled) {
+        userRepository.updateEnabledById(userId, enabled);
+        return userRepository.findById(userId).orElseThrow();
+    }
 }

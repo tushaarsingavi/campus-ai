@@ -13,7 +13,10 @@ import org.springframework.web.server.ResponseStatusException;
 import com.campusconnect.campus_ai.repository.ModerationReportRepository;
 import com.campusconnect.campus_ai.repository.SkillEndorsementRepository;
 import com.campusconnect.campus_ai.service.NotificationService;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
@@ -48,9 +51,9 @@ public class ProjectToolService {
 
     // ——— records (DTOs, never entities) ———
 
-    public record ProjectSummary(Long id, String name, String domain, String requiredSkills, String status, String ownerName) {}
+    public record ProjectSummary(Long id, String name, String domain, String requiredSkills, String status, String ownerName, LocalDateTime endedAt, String endedByName) {}
     public record MemberInfo(Long studentId, String name, String branch, Integer year, String availability, String role, List<String> skills) {}
-    public record ProjectDetails(Long id, String name, String description, String domain, List<String> requiredSkills, List<MemberInfo> members) {}
+    public record ProjectDetails(Long id, String name, String description, String domain, List<String> requiredSkills, List<MemberInfo> members, String status, LocalDateTime endedAt, String endedByName) {}
     public record CandidateMatch(Long studentId, String name, String branch, Integer year, String skills, String availability, List<String> matchedSkills) {}
     public record TeammateSuggestions(String projectName, List<String> gaps, List<CandidateMatch> candidates) {}
 
@@ -89,7 +92,7 @@ public class ProjectToolService {
             Student s = m.getStudent();
             return new MemberInfo(s.getId(), s.getName(), s.getBranch(), s.getYear(), s.getAvailability(), m.getRole(), splitComma(s.getSkills()));
         }).sorted(Comparator.comparing(MemberInfo::name, String.CASE_INSENSITIVE_ORDER)).collect(Collectors.toList());
-        return new ProjectDetails(p.getId(), p.getName(), p.getDescription(), p.getDomain(), required, memberInfos);
+        return new ProjectDetails(p.getId(), p.getName(), p.getDescription(), p.getDomain(), required, memberInfos, p.getStatus(), p.getEndedAt(), p.getEndedBy() != null ? p.getEndedBy().getName() : null);
     }
 
     // ——— 3. getSkillGaps ———
@@ -268,7 +271,60 @@ public class ProjectToolService {
     }
 
     private ProjectSummary toSummary(Project p) {
-        return new ProjectSummary(p.getId(), p.getName(), p.getDomain(), p.getRequiredSkills(), p.getStatus(), p.getOwner() != null ? p.getOwner().getName() : null);
+        return new ProjectSummary(
+            p.getId(),
+            p.getName(),
+            p.getDomain(),
+            p.getRequiredSkills(),
+            p.getStatus(),
+            p.getOwner() != null ? p.getOwner().getName() : null,
+            p.getEndedAt(),
+            p.getEndedBy() != null ? p.getEndedBy().getName() : null
+        );
+    }
+
+    // ——— 8. endProject ———
+
+    public ProjectSummary endProject(Long userId, Long projectId) {
+        currentUserService.requireUser(userId);
+        Project prj = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found: " + projectId));
+
+        // Only the owner can end the project
+        if (prj.getOwner() == null || !prj.getOwner().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the project owner can end the project");
+        }
+
+        if ("ENDED".equalsIgnoreCase(prj.getStatus()) || "COMPLETED".equalsIgnoreCase(prj.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Project is already ended");
+        }
+
+        Student owner = currentUserService.requireUser(userId);
+        prj.setStatus("ENDED");
+        prj.setEndedAt(LocalDateTime.now());
+        prj.setEndedBy(owner);
+        prj = projectRepository.save(prj);
+
+        // Notify all members except the owner
+        List<ProjectMember> members = memberRepository.findByProjectId(prj.getId());
+        for (ProjectMember m : members) {
+            if (!m.getStudent().getId().equals(userId)) {
+                try {
+                    notificationService.notify(
+                        m.getStudent().getId(),
+                        "PROJECT_ENDED",
+                        "Project Completed: " + prj.getName(),
+                        "The owner (" + owner.getName() + ") of this project has officially ended the project on " +
+                            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(prj.getEndedAt()) +
+                            ". Thank you for being part of this collaboration!",
+                        "PROJECT",
+                        prj.getId()
+                    );
+                } catch (Exception ignored) {}
+            }
+        }
+
+        return toSummary(prj);
     }
 
     private static List<String> splitComma(String csv) {

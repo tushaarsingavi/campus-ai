@@ -95,7 +95,7 @@ class EventTeammateServiceTest {
         when(eventDomainService.domainTokens(any(), any())).thenReturn(java.util.Set.of("python"));
 
         ProjectToolService.ProjectSummary summary =
-                new ProjectToolService.ProjectSummary(7L, "ai research 2026", "AI", "Python, Machine Learning", "ACTIVE", "Sam");
+                new ProjectToolService.ProjectSummary(7L, "ai research 2026", "AI", "Python, Machine Learning", "ACTIVE", "Sam", null, null);
         when(projectToolService.getMyProjects(1L)).thenReturn(List.of(summary));
 
         Project p = new Project("ai research 2026", "desc", "AI", "Python, Machine Learning", "ACTIVE", null);

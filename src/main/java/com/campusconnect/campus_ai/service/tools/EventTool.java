@@ -80,7 +80,7 @@ public class EventTool implements Tool {
         String action = (String) params.get("action");
 
         if ("list".equals(action)) {
-            var upcoming = eventService.search(null, true);
+            var upcoming = eventService.search(null, true, null, null);
             if (upcoming.isEmpty()) {
                 return ToolResult.success("There are no upcoming events right now.", Map.of());
             }

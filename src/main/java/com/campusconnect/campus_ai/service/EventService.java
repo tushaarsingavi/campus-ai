@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -26,7 +27,10 @@ public class EventService {
 
     private static final java.util.Set<String> ALLOWED_TYPES = java.util.Set.of("HACKATHON", "WORKSHOP", "SEMINAR", "NETWORKING", "PLACEMENT");
 
-    public Event createEvent(Long userId, String title, String type, LocalDate eventDate, String description, String location) {
+    public Event createEvent(Long userId, String title, String type, LocalDate eventDate, LocalTime startTime, LocalTime endTime,
+                             String description, String location, Boolean isOnline, String meetingLink,
+                             String registrationLink, Integer maxParticipants, String organizerName, String contactEmail,
+                             LocalDate registrationDeadline) {
         if (userId == null) throw new IllegalArgumentException("User ID required to create event");
         currentUserService.requireUser(userId);
         if (title == null || title.isBlank()) throw new IllegalArgumentException("Event title required");
@@ -42,23 +46,50 @@ public class EventService {
         if (desc != null && desc.length() > 2000) throw new IllegalArgumentException("Description too long (max 2000)");
         String loc = location != null ? location.trim() : null;
         if (loc != null && loc.length() > 200) throw new IllegalArgumentException("Location too long (max 200)");
+
         Event ev = new Event(tt, tp, eventDate, desc, loc);
+        if (startTime != null) ev.setStartTime(startTime);
+        if (endTime != null) ev.setEndTime(endTime);
+        if (isOnline != null) ev.setOnline(isOnline);
+        if (meetingLink != null && !meetingLink.isBlank()) ev.setMeetingLink(meetingLink.trim());
+        if (registrationLink != null && !registrationLink.isBlank()) ev.setRegistrationLink(registrationLink.trim());
+        if (maxParticipants != null && maxParticipants > 0) ev.setMaxParticipants(maxParticipants);
+        if (organizerName != null && !organizerName.isBlank()) ev.setOrganizerName(organizerName.trim());
+        if (contactEmail != null && !contactEmail.isBlank()) ev.setContactEmail(contactEmail.trim());
+        if (registrationDeadline != null) ev.setRegistrationDeadline(registrationDeadline);
+
         // New events start hidden (pending approval) — an admin approves via /events/admin/{id}/visibility.
         ev.setHidden(true);
         return repository.save(ev);
     }
 
-    public List<Event> search(String type, Boolean upcoming) {
+    // Backwards compatibility
+    public Event createEvent(Long userId, String title, String type, LocalDate eventDate, String description, String location) {
+        return createEvent(userId, title, type, eventDate, null, null, description, location, false, null, null, null, null, null, null);
+    }
+
+    public List<Event> search(String type, Boolean upcoming, String q, String dateFilter) {
         boolean hasType = type != null && !type.isBlank();
         boolean wantUpcoming = Boolean.TRUE.equals(upcoming);
+        boolean hasQuery = q != null && !q.isBlank();
         LocalDate today = LocalDate.now();
         java.util.List<Event> raw;
+
+        // Base query
         if (hasType && wantUpcoming) raw = repository.findByTypeIgnoreCaseAndEventDateGreaterThanEqual(type.trim(), today);
         else if (hasType) raw = repository.findByTypeIgnoreCase(type.trim());
         else if (wantUpcoming) raw = repository.findByEventDateGreaterThanEqual(today);
         else raw = repository.findAll();
+
+        // Apply filters
+        String queryLower = hasQuery ? q.trim().toLowerCase() : null;
+
         return raw.stream()
                 .filter(e -> !e.isHidden())
+                // Text search: title, description, location
+                .filter(e -> !hasQuery || matchesQuery(e, queryLower))
+                // Date filter
+                .filter(e -> matchesDateFilter(e, dateFilter, today))
                 .sorted((a, b) -> {
                     LocalDate da = a.getEventDate();
                     LocalDate db = b.getEventDate();
@@ -68,6 +99,37 @@ public class EventService {
                     return da.compareTo(db);
                 })
                 .collect(java.util.stream.Collectors.toList());
+    }
+
+    private boolean matchesQuery(Event e, String queryLower) {
+        String title = e.getTitle() != null ? e.getTitle().toLowerCase() : "";
+        String desc = e.getDescription() != null ? e.getDescription().toLowerCase() : "";
+        String loc = e.getLocation() != null ? e.getLocation().toLowerCase() : "";
+        String type = e.getType() != null ? e.getType().toLowerCase() : "";
+        return title.contains(queryLower) || desc.contains(queryLower) || loc.contains(queryLower) || type.contains(queryLower);
+    }
+
+    private boolean matchesDateFilter(Event e, String dateFilter, LocalDate today) {
+        if (dateFilter == null || dateFilter.isBlank()) return true;
+        LocalDate eventDate = e.getEventDate();
+        if (eventDate == null) return false;
+
+        switch (dateFilter.toLowerCase()) {
+            case "today":
+                return eventDate.isEqual(today);
+            case "week":
+                LocalDate weekEnd = today.plusDays(7);
+                return !eventDate.isBefore(today) && !eventDate.isAfter(weekEnd);
+            case "month":
+                LocalDate monthEnd = today.plusMonths(1);
+                return !eventDate.isBefore(today) && !eventDate.isAfter(monthEnd);
+            case "upcoming":
+                return !eventDate.isBefore(today);
+            case "past":
+                return eventDate.isBefore(today);
+            default:
+                return true;
+        }
     }
 
     /** A single event by id — for detail views and card deep links. */

@@ -12,15 +12,16 @@ import { ToastProvider } from './components/ui/Toast'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
-import HomePage from './pages/HomePage'
 import ChatPage from './pages/ChatPage'
+import { HomeRoute } from './components/HomeRoute'
 import SearchPage from './pages/SearchPage'
 import SkillsGraphPage from './pages/SkillsGraphPage'
-import DashboardPage from './pages/DashboardPage'
 import DocumentsPage from './pages/DocumentsPage'
 import ProjectsPage from './pages/ProjectsPage'
-import EventsPage from './pages/EventsPage'
+import ProjectDetailsPage from './pages/ProjectDetailsPage'
 import EventDetailPage from './pages/EventDetailPage'
+import UpcomingEventsPage from './pages/UpcomingEventsPage'
+import PastEventsPage from './pages/PastEventsPage'
 import PublicProfilePage from './pages/PublicProfilePage'
 import CommunityPage from './pages/CommunityPage'
 import MessagesPage from './pages/MessagesPage'
@@ -103,11 +104,12 @@ function App() {
             {/* Everything below requires a chosen profile. */}
             <Route element={<RequireAuth />}>
               <Route element={<Layout />}>
-                <Route path="/home" element={<HomePage />} />
                 <Route path="/chat" element={<ChatPage />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/projects" element={<ProjectsPage />} />
-                <Route path="/events" element={<EventsPage />} />
+                <Route path="/projects/:projectId" element={<ProjectDetailsPage />} />
+                <Route path="/events" element={<UpcomingEventsPage />} />
+                <Route path="/events/past" element={<PastEventsPage />} />
                 <Route path="/events/:id" element={<EventDetailPage />} />
                 <Route path="/profiles/:id" element={<PublicProfilePage />} />
                 <Route path="/community" element={<CommunityPage />} />
@@ -122,12 +124,17 @@ function App() {
                 <Route path="/reviews" element={<Navigate to="/community" replace />} />
                 <Route path="/referrals" element={<Navigate to="/connect" replace />} />
 
-                {/* Role-specific destinations. The guard redirects the wrong
-                    role to its own dashboard rather than showing it 403s. */}
+                {/* Single canonical /home route with role-aware behavior.
+                    Students → HomePage, Admins → redirect to /admin */}
+                <Route element={<RequireAuth />}>
+                  <Route path="/home" element={<HomeRoute />} />
+                </Route>
+
+                {/* Student-only routes (explicitly for students, not admins). */}
                 <Route element={<RequireRole allow={['student']} />}>
                   <Route path="/connect" element={<ConnectPage />} />
                   <Route path="/team-requests" element={<TeamRequestsPage />} />
-                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/dashboard" element={<Navigate to="/home" replace />} />
                   <Route path="/skills-graph" element={<SkillsGraphPage />} />
                 </Route>
                 {/* Admin-only. The backend enforces this too (role-gated matchers);
@@ -137,7 +144,7 @@ function App() {
                   <Route path="/documents" element={<DocumentsPage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />
                   <Route path="/admin" element={<AdminPage />} />
-                  <Route path="/eval" element={<EvalPage />} />
+                                    <Route path="/eval" element={<EvalPage />} />
                 </Route>
               </Route>
             </Route>

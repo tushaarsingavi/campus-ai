@@ -1,5 +1,5 @@
 import { Navigate, Outlet, Link, useLocation } from 'react-router-dom'
-import { useSession, ROLE_LABELS, type Role } from '../utils/identity'
+import { useSession, ROLE_LABELS, type Role, ROLE_HOME } from '../utils/identity'
 import { ShieldAlert, ArrowLeft } from 'lucide-react'
 
 /**
@@ -33,7 +33,7 @@ export function RedirectIfSignedIn() {
   const location = useLocation()
   const session = useSession()
   const from = (location.state as { from?: string } | null)?.from
-  if (session) return <Navigate to={from ?? '/home'} replace />
+  if (session) return <Navigate to={from ?? ROLE_HOME[session.role]} replace />
   return <Outlet />
 }
 

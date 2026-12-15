@@ -10,6 +10,7 @@ import com.campusconnect.campus_ai.repository.ProjectRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -95,7 +96,15 @@ public class ProjectInviteService {
                         inv.getInvitee().getName() + " accepted your invite to " + inv.getProject().getName(),
                         "Project: " + inv.getProject().getName(), "PROJECT_INVITE", inv.getId());
             } catch (Exception ignored) {}
+        } else {
+            try {
+                notificationService.notifyOther(inv.getInviter().getId(), inviteeId, "INVITE",
+                        inv.getInvitee().getName() + " declined your invite to " + inv.getProject().getName(),
+                        "Project: " + inv.getProject().getName(), "PROJECT_INVITE", inv.getId());
+            } catch (Exception ignored) {}
         }
+        inv.setRespondedAt(LocalDateTime.now());
+        inv = inviteRepository.save(inv);
         return toDto(inv);
     }
 
@@ -127,7 +136,7 @@ public class ProjectInviteService {
         return Map.of("id", inviteId, "status", "withdrawn");
     }
 
-    public record InviteDto(Long id, Long projectId, String projectName, Long inviterId, String inviterName, Long inviteeId, String inviteeName, String status, String createdAt) {}
+    public record InviteDto(Long id, Long projectId, String projectName, Long inviterId, String inviterName, Long inviteeId, String inviteeName, String status, String createdAt, String respondedAt) {}
 
     private InviteDto toDto(ProjectInvite inv) {
         return new InviteDto(inv.getId(),
@@ -138,7 +147,8 @@ public class ProjectInviteService {
                 inv.getInvitee() != null ? inv.getInvitee().getId() : null,
                 inv.getInvitee() != null ? inv.getInvitee().getName() : null,
                 inv.getStatus(),
-                inv.getCreatedAt() != null ? inv.getCreatedAt().toString() : null);
+                inv.getCreatedAt() != null ? inv.getCreatedAt().toString() : null,
+                inv.getRespondedAt() != null ? inv.getRespondedAt().toString() : null);
     }
 
     private boolean isOwnerOrMember(Project p, Long studentId) {

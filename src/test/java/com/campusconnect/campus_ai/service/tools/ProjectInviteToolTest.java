@@ -144,7 +144,7 @@ class ProjectInviteToolTest {
     void execute_withInviteAction_resolvesAllParams() {
         when(studentRepository.findAll()).thenReturn(List.of(makeStudent("Sarah", 15L)));
         when(projectInviteService.invite(anyLong(), anyLong(), anyLong())).thenReturn(
-            new ProjectInviteService.InviteDto(1L, 1L, "Test Project", 1L, "Tester", 15L, "Sarah", "PENDING", "2026-01-01")
+            new ProjectInviteService.InviteDto(1L, 1L, "Test Project", 1L, "Tester", 15L, "Sarah", "PENDING", "2026-01-01", null)
         );
 
         var params = tool.extractParams("invite Sarah to project 3");
@@ -168,7 +168,7 @@ class ProjectInviteToolTest {
     @Test
     void execute_withAcceptInvite_succeeds() {
         when(projectInviteService.respond(anyLong(), anyLong(), anyString())).thenReturn(
-            new ProjectInviteService.InviteDto(1L, 1L, "Test Project", 1L, "Tester", 2L, "Alex", "ACCEPTED", "2026-01-01")
+            new ProjectInviteService.InviteDto(1L, 1L, "Test Project", 1L, "Tester", 2L, "Alex", "ACCEPTED", "2026-01-01", null)
         );
 
         var params = tool.extractParams("accept invite 1");
@@ -181,7 +181,7 @@ class ProjectInviteToolTest {
     @Test
     void execute_withRejectInvite_succeeds() {
         when(projectInviteService.respond(anyLong(), anyLong(), anyString())).thenReturn(
-            new ProjectInviteService.InviteDto(1L, 1L, "Test Project", 1L, "Tester", 2L, "Alex", "REJECTED", "2026-01-01")
+            new ProjectInviteService.InviteDto(1L, 1L, "Test Project", 1L, "Tester", 2L, "Alex", "REJECTED", "2026-01-01", null)
         );
 
         var params = tool.extractParams("reject invite 1");
@@ -196,7 +196,7 @@ class ProjectInviteToolTest {
         // The tool queries with a null status filter, so the stub must match null.
         when(projectInviteService.getMyInvites(anyLong(), nullable(String.class))).thenReturn(
             List.of(new ProjectInviteService.InviteDto(
-                1L, 1L, "Test Project", 1L, "Tester", 15L, "Sarah", "PENDING", "2026-01-01"))
+                1L, 1L, "Test Project", 1L, "Tester", 15L, "Sarah", "PENDING", "2026-01-01", null))
         );
 
         var params = tool.extractParams("my invite");

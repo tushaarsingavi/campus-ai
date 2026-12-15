@@ -47,6 +47,10 @@ public class LookingForTeam {
     /** Team size they're looking for (including themselves) */
     private Integer teamSize = 4;
 
+    /** Unique team code for joining the team (e.g., TEAM-ABC123) */
+    @Column(name = "team_code", unique = true, nullable = true)
+    private String teamCode;
+
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt = LocalDateTime.now();
 
@@ -75,6 +79,7 @@ public class LookingForTeam {
     public Integer getYear() { return year; }
     public String getStatus() { return status; }
     public Integer getTeamSize() { return teamSize; }
+    public String getTeamCode() { return teamCode; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 
@@ -87,6 +92,7 @@ public class LookingForTeam {
     public void setYear(Integer year) { this.year = year; }
     public void setStatus(String status) { this.status = status; }
     public void setTeamSize(Integer teamSize) { this.teamSize = teamSize; }
+    public void setTeamCode(String teamCode) { this.teamCode = teamCode; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

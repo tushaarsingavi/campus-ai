@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
-import { resetSession, setSession, useSession, ROLE_LABELS, type Role, triggerRevalidationAfterSignIn } from '../utils/identity'
+import { resetSession, setSession, useSession, ROLE_LABELS, type Role, triggerRevalidationAfterSignIn, ROLE_HOME } from '../utils/identity'
 import {
   ArrowLeft,
   ArrowRight,
@@ -84,7 +84,8 @@ export default function LoginPage() {
         profileId: account.profileId,
       })
       triggerRevalidationAfterSignIn()
-      navigate(from ?? '/home', { replace: true })
+      const redirectTo = from ?? ROLE_HOME[account.role as Role]
+      navigate(redirectTo, { replace: true })
     } catch (e) {
       const message =
         e instanceof ApiError && e.isNetworkError
@@ -181,7 +182,7 @@ export default function LoginPage() {
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
-                  onClick={() => navigate(from ?? '/home', { replace: true })}
+                  onClick={() => navigate(from ?? ROLE_HOME[previous.role], { replace: true })}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-er-500 px-3.5 py-2 text-body-sm font-semibold text-white transition-colors hover:bg-er-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-er-300"
                 >
                   Continue as {previous.name?.split(' ')[0] ?? 'this account'}

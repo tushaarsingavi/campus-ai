@@ -29,6 +29,7 @@ public class ProjectInvite {
     private String status = "PENDING";
 
     private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime respondedAt;
 
     public ProjectInvite() {}
 
@@ -46,10 +47,12 @@ public class ProjectInvite {
     public Student getInvitee() { return invitee; }
     public String getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getRespondedAt() { return respondedAt; }
 
     public void setProject(Project project) { this.project = project; }
     public void setInviter(Student inviter) { this.inviter = inviter; }
     public void setInvitee(Student invitee) { this.invitee = invitee; }
     public void setStatus(String status) { this.status = status; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public void setRespondedAt(LocalDateTime respondedAt) { this.respondedAt = respondedAt; }
 }

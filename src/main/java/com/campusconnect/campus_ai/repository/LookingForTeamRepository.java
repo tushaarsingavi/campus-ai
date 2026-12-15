@@ -25,4 +25,6 @@ public interface LookingForTeamRepository extends JpaRepository<LookingForTeam, 
     List<LookingForTeam> search(@Param("query") String query);
 
     Optional<LookingForTeam> findByIdAndStudent(Long id, Student student);
+
+    boolean existsByTeamCode(String teamCode);
 }

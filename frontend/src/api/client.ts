@@ -56,11 +56,12 @@ export class ApiError extends Error {
 
 function authHeader(): Record<string, string> {
   const token = getToken()
-  const demoUserId = getDemoUserId()
-  // Support both JWT (new) and X-Demo-User (prototype)
+  // Prefer JWT token if present — demo user is only for prototype testing
   if (token) {
     return { Authorization: `Bearer ${token}` }
-  } else if (demoUserId) {
+  }
+  const demoUserId = getDemoUserId()
+  if (demoUserId) {
     return { 'X-Demo-User': demoUserId }
   }
   return {}

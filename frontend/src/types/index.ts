@@ -254,3 +254,45 @@ export interface ChatApiResponse {
   userId: number | null
   question: string
 }
+
+export interface AdminDashboardStats {
+  totalStudents: number
+  activeProjects: number
+  completedProjects: number
+  totalEvents: number
+  pendingEventApprovals: number
+  approvedEvents: number
+  rejectedEvents: number
+}
+
+export interface RecentStudent {
+  id: number
+  name: string
+  branch?: string | null
+  year?: number | null
+  availability?: string | null
+}
+
+export interface RecentProject {
+  id: number
+  name: string
+  domain?: string | null
+  status: string
+  ownerName?: string | null
+}
+
+export interface RecentEvent {
+  id: number
+  title: string
+  type: string
+  eventDate?: string | null
+  isHidden: boolean
+  status: string
+}
+
+export interface AdminDashboardData {
+  stats: AdminDashboardStats
+  recentStudents: RecentStudent[]
+  recentProjects: RecentProject[]
+  recentEvents: RecentEvent[]
+}
