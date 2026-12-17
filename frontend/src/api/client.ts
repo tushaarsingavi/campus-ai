@@ -1,4 +1,4 @@
-import { getToken, resetSession, getDemoUserId } from '../utils/identity'
+import { getRefreshToken, setRefreshToken, getToken, resetSession, getDemoUserId, setSession } from '../utils/identity'
 
 const API_BASE = ''
 
@@ -54,22 +54,74 @@ export class ApiError extends Error {
   }
 }
 
-function authHeader(): Record<string, string> {
-  const token = getToken()
-  // Prefer JWT token if present — demo user is only for prototype testing
-  if (token) {
-    return { Authorization: `Bearer ${token}` }
-  }
-  const demoUserId = getDemoUserId()
-  if (demoUserId) {
-    return { 'X-Demo-User': demoUserId }
-  }
-  return {}
-}
+/** Shared in-flight refresh promise — prevents concurrent refresh attempts. */
+let refreshPromise: Promise<boolean> | null = null
 
 /** Reset the expiredHandled flag when a new session is established. */
 export function resetExpiredHandled(): void {
   expiredHandled = false
+}
+
+/** The refresh token mutex is replaced by a shared in-flight promise. */
+/* removed: let refreshMutex = false */
+
+/** Attempt to refresh the access token using the stored refresh token. */
+export async function attemptRefreshAuthToken(): Promise<boolean> {
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) return false
+
+  // Use shared promise to prevent concurrent refresh operations
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        // Send refresh token WITHOUT Authorization header — refresh endpoint
+        // only needs the refresh token in the request body, not a Bearer token
+        // Including an access token can trigger JwtAuthFilter which may validate/expire
+        // the access token and cause the refresh to fail unnecessarily.
+        const resp = await fetch(`${API_BASE}/auth/refresh`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ refreshToken }),
+          credentials: 'omit',
+        })
+
+        if (!resp.ok) {
+          const errBody = await resp.text()
+          console.warn('Refresh token request failed:', resp.status, errBody)
+          return false
+        }
+
+        const data = await resp.json()
+        // data = { token: newJwt, refreshToken: newRefreshToken, ... }
+        if (data && data.token) {
+          setSession(data.token, {
+            id: data.id,
+            role: data.role,
+            name: data.fullName,
+            profileId: data.profileId,
+          })
+          // Store new refresh token if provided
+          if (data.refreshToken) {
+            setRefreshToken(data.refreshToken)
+          }
+          resetExpiredHandled()
+          return true
+        }
+        return false
+      } catch (err) {
+        console.error('Refresh token request error:', err)
+        return false
+      } finally {
+        // Allow the next waiting request to start a refresh
+        refreshPromise = null
+      }
+    })()
+  }
+
+  // Wait for the ongoing (or just-started) refresh to complete
+  return refreshPromise
 }
 
 /**
@@ -88,10 +140,12 @@ function handleUnauthorized(message?: string): never {
   if (!expiredHandled) {
     expiredHandled = true
     resetSession('expired')
+    // Schedule redirect instead of throwing after - throwing escapes React ErrorBoundary
     if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
       window.location.assign('/login')
     }
   }
+  // Return never without throwing - redirect already scheduled
   throw new ApiError(401, detail)
 }
 
@@ -136,6 +190,30 @@ async function errorMessage(res: Response): Promise<string> {
   return `Request failed (HTTP ${res.status}).`
 }
 
+function authHeader(): Record<string, string> {
+  const token = getToken()
+  // Prefer JWT token if present — demo user is only for prototype testing
+  if (token) {
+    return { Authorization: `Bearer ${token}` }
+  }
+  const demoUserId = getDemoUserId()
+  if (demoUserId) {
+    return { 'X-Demo-User': demoUserId }
+  }
+  return {}
+}
+
+/**
+ * Make an API request with automatic 401 refresh retry logic.
+ *
+ * On 401:
+ *   1. Skip refresh for /auth/ endpoints to avoid loops
+ *   2. Use the shared Promise-based refresh (multiple 401s wait for same refresh)
+ *   3. Retry the original request at most once after successful refresh
+ *   4. If refresh fails or retry still returns 401, clear session and redirect
+ *
+ * On 403: reject immediately — signing in again would change nothing.
+ */
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -158,11 +236,43 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   // Any answer at all means the server is alive again.
   announceConnectionRestored()
 
-  // 401 means "we do not know who you are" — the session is dead, so drop it.
+  // 401 means "we do not know who you are" — attempt refresh before giving up.
   // 403 means "we know exactly who you are, and this is not for you" — the
-  // session is fine and signing in again would change nothing, so it is a
-  // plain rejection the page renders itself.
-  if (res.status === 401) return handleUnauthorized(await errorMessage(res))
+  // session is fine and signing in again would change nothing.
+  if (res.status === 401) {
+    // Skip refresh for auth endpoints themselves to avoid loops
+    if (!path.startsWith('/auth/')) {
+      // Use the Promise-based shared refresh - multiple 401s wait for same refresh
+      const refreshed = await attemptRefreshAuthToken()
+      if (refreshed) {
+        // Retry the original request with the new token (at most once after successful refresh)
+        const retryHeaders: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Authorization: getToken() ? `Bearer ${getToken()}` : '',
+        }
+        // Copy over other headers except Authorization (already set with new token)
+        for (const [key, value] of Object.entries(options.headers as Record<string, string>)) {
+          if (key !== 'Authorization') {
+            retryHeaders[key] = value
+          }
+        }
+        const retryRes = await fetch(`${API_BASE}${path}`, {
+          ...options,
+          headers: retryHeaders,
+          credentials: 'omit',
+        })
+        if (retryRes.ok || retryRes.status === 204) {
+          if (retryRes.status === 204) return undefined as T
+          return retryRes.json().catch(() => {
+            throw new Error(`HTTP ${retryRes.status}: Response was not valid JSON`)
+          })
+        }
+        // If retry still fails (e.g., 401 again), fall through to handleUnauthorized
+        // This prevents infinite refresh loops
+      }
+    }
+    return handleUnauthorized(await errorMessage(res))
+  }
 
   if (!res.ok) {
     throw new ApiError(res.status, await errorMessage(res))
@@ -181,16 +291,21 @@ export const api = {
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
   postForm: <T>(path: string, formData: FormData) =>
-    fetch(path, {
+    fetch(`${API_BASE}${path}`, {
       method: 'POST',
       body: formData,
-      headers: authHeader(), // Content-Type set by the browser for FormData
+      headers: {
+        ...authHeader(),
+        'Content-Type': 'multipart/form-data',
+      },
       credentials: 'omit',
     })
       .catch(() => {
+        announceConnectionLost()
         throw new ApiError(0, 'Could not reach the campus server. Check your connection and try again.')
       })
       .then(async (res) => {
+        announceConnectionRestored()
         if (res.status === 401) return handleUnauthorized(await errorMessage(res))
         if (!res.ok) {
           throw new ApiError(res.status, await errorMessage(res))

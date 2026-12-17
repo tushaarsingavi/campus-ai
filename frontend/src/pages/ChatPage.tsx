@@ -192,6 +192,9 @@ export default function ChatPage({ fullPage = false }: { fullPage?: boolean }) {
           isPending={chat.isPending}
           error={chat.error}
           liveResponse={chat.liveResponse}
+          historyError={chat.historyError}
+          historyCountError={chat.historyCountError}
+          conversationsError={chat.conversationsError}
         />
       )}
 

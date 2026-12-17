@@ -245,6 +245,10 @@ public class AskService {
                         "identify the fact that specifically answers the question and extract only that value. " +
                         "For example, if the context says 'X for criterion A and Y for criterion B' and the " +
                         "question asks about criterion B, answer with Y, not X." +
+                        " IMPORTANT: Questions containing words like 'exactly', 'minimum', 'maximum', 'required', 'percentage', 'percent', 'precisely', or 'specific' " +
+                        "DO NOT make an otherwise answerable question unanswerable. " +
+                        "If a passage directly states the number or percentage being asked for, answer with that exact value from the passage. " +
+                        "Do not abstain when the context contains the factual answer, regardless of how the question is phrased." +
                         factHint;
 
         String userPrompt = "Context:\n" + budgetedContext + "\nQuestion: " + question;
@@ -258,7 +262,14 @@ public class AskService {
         }
 
         // The prompt alone is not a guarantee: verify the answer is grounded before returning it.
-        if (answer != null && answer.strip().equals(ABSTAIN_ANSWER)) {
+        // Accept multiple phrasings of the abstention to trigger the retry logic.
+        boolean isAbstain = answer != null && (
+                answer.strip().equals(ABSTAIN_ANSWER)
+                || answer.strip().contains("could not find")
+                || answer.strip().contains("couldn't find")
+                || answer.strip().contains("do not have that information")
+        );
+        if (isAbstain) {
             // Retry: if the LLM abstained but the context contains key terms from the
             // question, regenerate with a more explicit prompt that highlights the
             // relevant passage. This handles cases where the LLM missed a fact in a
@@ -272,7 +283,10 @@ public class AskService {
                 // The second call happens on this line; whether it is accepted or not,
                 // the arm paid for it, so the flag is set before we know the outcome.
                 boolean retried = true;
-                String retryAnswer = chatService.chat(systemPrompt,
+                String retryPrompt = systemPrompt +
+                        "\n\nREMINDER: If the context directly contains the number or percentage being asked for, answer with that exact value. " +
+                        "Words like 'exactly', 'minimum', 'required', 'percentage' do NOT make the question unanswerable.";
+                String retryAnswer = chatService.chat(retryPrompt,
                         "Context:\n" + budgetedContext +
                         "\n\n" + (subQueries.size() > 1
                                 ? "This question contains multiple facts. Search the context carefully\n" +

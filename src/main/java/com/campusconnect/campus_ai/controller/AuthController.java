@@ -58,6 +58,22 @@ public class AuthController {
         return ResponseEntity.ok(session(authService.login(email, password)));
     }
 
+    @PostMapping("/refresh")
+    public ResponseEntity<Map<String, Object>> refresh(@RequestBody Map<String, Object> body) {
+        String refreshToken = (String) body.get("refreshToken");
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new IllegalArgumentException("Refresh token is required");
+        }
+        return ResponseEntity.ok(session(authService.refreshAccessToken(refreshToken)));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        CurrentUser cu = AuthContext.require();
+        authService.revokeRefreshToken(cu.userId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/me")
     public ResponseEntity<Map<String, Object>> me() {
         CurrentUser cu = AuthContext.require();
@@ -71,6 +87,7 @@ public class AuthController {
     private Map<String, Object> session(AuthService.AuthResult result) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("token", result.token());
+        out.put("refreshToken", result.refreshToken());
         out.putAll(toView(result.user()));
         return out;
     }

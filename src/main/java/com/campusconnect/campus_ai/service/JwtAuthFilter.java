@@ -64,6 +64,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         String method = request.getMethod();
 
+        // Skip JWT validation for the refresh endpoint — it only needs the
+        // refresh token in the request body, not an Authorization header.
+        // Including an expired access token would cause the filter to clear
+        // the SecurityContext and make the refresh fail unnecessarily.
+        if ("/auth/refresh".equals(uri)) {
+            log.debug("JWT Filter: skipping auth for refresh endpoint");
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         // Log every request for debugging
         log.info("JWT Filter: {} {} | Auth header: {}", method, uri,
             authHeader != null ? "present (Bearer " + authHeader.substring(7, Math.min(authHeader.length(), 27)) + "...)" : "MISSING");

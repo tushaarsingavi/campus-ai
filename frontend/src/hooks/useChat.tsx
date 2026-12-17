@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useQuery, useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import type { ChatTurn, AgentResponse, Conversation } from '../types'
 import { useSession } from '../utils/identity'
 
@@ -39,6 +39,12 @@ interface ChatContextValue {
   history: ChatTurn[]
   historyLoading: boolean
   historyCount: number
+  /** Query error for chat history (non-fatal, displayed in UI). */
+  historyError: Error | null
+  /** Query error for history count (non-fatal, displayed in UI). */
+  historyCountError: Error | null
+  /** Query error for conversations list (non-fatal, displayed in UI). */
+  conversationsError: Error | null
   /** The question being asked right now, shown as a pending bubble. */
   activeAsk: string | null
   /** The answer for the current ask, shown before the history refetch lands. */
@@ -103,24 +109,39 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setConversationId(newConversationId())
   }, [account])
 
-  const { data: history = [], isLoading: historyLoading } = useQuery({
+  const { data: history = [], isLoading: historyLoading, error: historyError } = useQuery({
     queryKey: ['chat-history', account, conversationId],
     queryFn: () =>
       api.get<ChatTurn[]>(`/ask/history?limit=100&conversationId=${encodeURIComponent(conversationId)}`),
     // A brand-new thread has no persisted turns; fetching is harmless but pointless.
     enabled: !!account,
+    retry: (failureCount, error) => {
+      const status = (error as { status?: number } | null)?.status
+      if (status === 401 || status === 403 || status === 404) return false
+      return failureCount < 1
+    },
   })
 
-  const { data: historyCount = 0 } = useQuery({
+  const { data: historyCount = 0, error: historyCountError } = useQuery({
     queryKey: ['chat-history-count', account],
     queryFn: async () => (await api.get<{ count: number }>('/ask/history/count')).count,
     enabled: !!account,
+    retry: (failureCount, error) => {
+      const status = (error as { status?: number } | null)?.status
+      if (status === 401 || status === 403 || status === 404) return false
+      return failureCount < 1
+    },
   })
 
-  const { data: conversations = [] } = useQuery({
+  const { data: conversations = [], error: conversationsError } = useQuery({
     queryKey: ['chat-conversations', account],
     queryFn: () => api.get<Conversation[]>('/ask/conversations'),
     enabled: !!account,
+    retry: (failureCount, error) => {
+      const status = (error as { status?: number } | null)?.status
+      if (status === 401 || status === 403 || status === 404) return false
+      return failureCount < 1
+    },
   })
 
   const sendMutation = useMutation({
@@ -134,6 +155,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ['chat-history-count', account] })
       queryClient.invalidateQueries({ queryKey: ['chat-conversations', account] })
     },
+    onError: (err) => {
+      // Handle API errors gracefully — do not clear session or log out for
+      // ordinary failures (403, 429, 500). Only propagate auth errors so the
+      // session can be cleaned up if the token is genuinely dead.
+      console.warn('Chat mutation error:', err instanceof ApiError ? `${err.status}: ${err.message}` : err)
+      // Do NOT set liveResponse to an error state here — the error is already
+      // captured in sendMutation.error and displayed by ChatThread.
+    },
   })
 
   const clearMutation = useMutation({
@@ -143,6 +172,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ['chat-history', account] })
       queryClient.invalidateQueries({ queryKey: ['chat-history-count', account] })
       queryClient.invalidateQueries({ queryKey: ['chat-conversations', account] })
+    },
+    onError: (err) => {
+      console.warn('Clear mutation error:', err instanceof ApiError ? `${err.status}: ${err.message}` : err)
     },
   })
 
@@ -158,6 +190,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setConversationId(newConversationId())
         setLiveResponse(null)
       }
+    },
+    onError: (err) => {
+      console.warn('Delete mutation error:', err instanceof ApiError ? `${err.status}: ${err.message}` : err)
     },
   })
 
@@ -230,6 +265,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       history,
       historyLoading,
       historyCount,
+      historyError,
+      historyCountError,
+      conversationsError,
       activeAsk,
       liveResponse,
       question,
@@ -251,6 +289,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       history,
       historyLoading,
       historyCount,
+      historyError,
+      historyCountError,
+      conversationsError,
       activeAsk,
       liveResponse,
       question,

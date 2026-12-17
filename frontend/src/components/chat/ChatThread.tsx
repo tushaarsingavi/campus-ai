@@ -66,6 +66,9 @@ export function ChatThread({
   error,
   liveResponse,
   compact = false,
+  historyError,
+  historyCountError,
+  conversationsError,
 }: {
   history: ChatTurn[]
   activeAsk: string | null
@@ -73,6 +76,9 @@ export function ChatThread({
   error: Error | null
   liveResponse: AgentResponse | null
   compact?: boolean
+  historyError?: Error | null
+  historyCountError?: Error | null
+  conversationsError?: Error | null
 }) {
   const endRef = useRef<HTMLDivElement>(null)
   const gap = compact ? 'gap-4' : 'gap-5'
@@ -138,6 +144,45 @@ export function ChatThread({
           <div>
             <p className="font-semibold text-body-sm text-red-200">Couldn't reach the backend</p>
             <p className="text-body-sm text-red-200/70 mt-0.5">{error.message}</p>
+          </div>
+        </div>
+      )}
+
+      {historyError && (
+        <div
+          className="rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-5 py-4 flex items-start gap-3 animate-slide-up"
+          role="alert"
+        >
+          <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-body-sm text-red-200">History load error</p>
+            <p className="text-body-sm text-red-200/70 mt-0.5">{historyError.message}</p>
+          </div>
+        </div>
+      )}
+
+      {historyCountError && (
+        <div
+          className="rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-5 py-4 flex items-start gap-3 animate-slide-up"
+          role="alert"
+        >
+          <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-body-sm text-red-200">History count load error</p>
+            <p className="text-body-sm text-red-200/70 mt-0.5">{historyCountError.message}</p>
+          </div>
+        </div>
+      )}
+
+      {conversationsError && (
+        <div
+          className="rounded-2xl border border-red-500/30 bg-red-500/[0.07] px-5 py-4 flex items-start gap-3 animate-slide-up"
+          role="alert"
+        >
+          <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-body-sm text-red-200">Conversations load error</p>
+            <p className="text-body-sm text-red-200/70 mt-0.5">{conversationsError.message}</p>
           </div>
         </div>
       )}

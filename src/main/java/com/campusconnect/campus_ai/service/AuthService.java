@@ -1,17 +1,22 @@
 package com.campusconnect.campus_ai.service;
 
+import com.campusconnect.campus_ai.entity.RefreshToken;
 import com.campusconnect.campus_ai.entity.Student;
 import com.campusconnect.campus_ai.entity.User;
 import com.campusconnect.campus_ai.entity.enums.UserRole;
+import com.campusconnect.campus_ai.repository.RefreshTokenRepository;
 import com.campusconnect.campus_ai.repository.StudentRepository;
 import com.campusconnect.campus_ai.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Authentication Service for real accounts.
@@ -32,14 +37,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final StudentRepository studentRepository;
     private final JwtService jwtService;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    @Value("${jwt.refresh-expiration-days:7}")
+    private long refreshExpirationDays;
 
     public AuthService(UserRepository userRepository,
                        StudentRepository studentRepository,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       RefreshTokenRepository refreshTokenRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.jwtService = jwtService;
+        this.refreshTokenRepository = refreshTokenRepository;
     }
 
     /**
@@ -85,10 +96,17 @@ public class AuthService {
             throw new IllegalArgumentException("Email already registered");
         }
 
-        return new AuthResult(jwtService.createToken(user), user);
+        // Create refresh token for the new user
+        String refreshToken = UUID.randomUUID().toString();
+        Instant expiresAt = Instant.now().plusSeconds(refreshExpirationDays * 24 * 60 * 60);
+        RefreshToken rt = new RefreshToken(refreshToken, user, expiresAt);
+        refreshTokenRepository.save(rt);
+
+        return new AuthResult(jwtService.createToken(user), refreshToken, user);
     }
 
-    /** Verify credentials and issue a token. */
+    /** Verify credentials and issue access + refresh tokens. */
+    @Transactional
     public AuthResult login(String email, String password) {
         String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
         User user = userRepository.findByEmail(normalizedEmail == null ? "" : normalizedEmail)
@@ -102,7 +120,71 @@ public class AuthService {
             throw new IllegalArgumentException("Account is disabled");
         }
 
-        return new AuthResult(jwtService.createToken(user), user);
+        // Revoke any existing refresh tokens for this user
+        refreshTokenRepository.findByUserAndIsRevokedFalse(user).ifPresent(existing -> {
+            existing.setRevoked(true);
+            existing.setCurrent(false);
+            refreshTokenRepository.save(existing);
+        });
+
+        // Create new refresh token
+        String refreshToken = UUID.randomUUID().toString();
+        Instant expiresAt = Instant.now().plusSeconds(refreshExpirationDays * 24 * 60 * 60);
+        RefreshToken rt = new RefreshToken(refreshToken, user, expiresAt);
+        refreshTokenRepository.save(rt);
+
+        return new AuthResult(jwtService.createToken(user), refreshToken, user);
+    }
+
+    /** Refresh access token using a valid refresh token. */
+    @Transactional
+    public AuthResult refreshAccessToken(String refreshToken) {
+        RefreshToken rt = refreshTokenRepository.findByToken(refreshToken)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid refresh token"));
+
+        if (rt.isRevoked()) {
+            throw new IllegalArgumentException("Refresh token revoked");
+        }
+        if (rt.getExpiresAt().isBefore(Instant.now())) {
+            throw new IllegalArgumentException("Refresh token expired");
+        }
+        if (!rt.isCurrent()) {
+            // Token reuse detected — revoke all tokens for this user
+            refreshTokenRepository.findByUserAndIsRevokedFalse(rt.getUser()).ifPresent(other -> {
+                other.setRevoked(true);
+                other.setCurrent(false);
+                refreshTokenRepository.save(other);
+            });
+            throw new IllegalArgumentException("Refresh token reuse detected");
+        }
+
+        User user = rt.getUser();
+        if (!user.isEnabled()) {
+            throw new IllegalArgumentException("Account is disabled");
+        }
+
+        // Rotate: revoke old, issue new
+        rt.setRevoked(true);
+        rt.setCurrent(false);
+        refreshTokenRepository.save(rt);
+
+        String newRefreshToken = UUID.randomUUID().toString();
+        Instant newExpiresAt = Instant.now().plusSeconds(refreshExpirationDays * 24 * 60 * 60);
+        RefreshToken newRt = new RefreshToken(newRefreshToken, user, newExpiresAt);
+        refreshTokenRepository.save(newRt);
+
+        return new AuthResult(jwtService.createToken(user), newRefreshToken, user);
+    }
+
+    /** Revoke refresh token on logout. */
+    @Transactional
+    public void revokeRefreshToken(Long userId) {
+        refreshTokenRepository.findByUserAndIsRevokedFalse(userRepository.getReferenceById(userId))
+                .ifPresent(rt -> {
+                    rt.setRevoked(true);
+                    rt.setCurrent(false);
+                    refreshTokenRepository.save(rt);
+                });
     }
 
     public User me(Long userId) {
@@ -144,7 +226,7 @@ public class AuthService {
     }
 
     /** A successful authentication: the signed token plus the account it belongs to. */
-    public record AuthResult(String token, User user) {}
+    public record AuthResult(String token, String refreshToken, User user) {}
 
     @Transactional
     public User updateEmail(Long userId, String newEmail) {

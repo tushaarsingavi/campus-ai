@@ -35,6 +35,7 @@ const ROLE_KEY = 'authUserRole'
 const NAME_KEY = 'authUserName'
 const PROFILE_KEY = 'authProfileId'
 const DEMO_USER_KEY = 'x-demo-user'
+const REFRESH_TOKEN_KEY = 'refreshToken'
 
 /** The display/route snapshot, as one immutable value. */
 export interface Session {
@@ -70,7 +71,7 @@ function readSession(): Session | null {
 let snapshot: Session | null = readSession()
 const listeners = new Set<() => void>()
 
-function notify(): void {
+export function notify(): void {
   snapshot = readSession()
   listeners.forEach((l) => l())
 }
@@ -200,6 +201,25 @@ export function clearDemoUserId(): void {
   notify()
 }
 
+/** The refresh token, or null when not present. */
+export function getRefreshToken(): string | null {
+  if (typeof localStorage === 'undefined') return null
+  const raw = localStorage.getItem(REFRESH_TOKEN_KEY)
+  return raw && raw.trim() !== '' ? raw : null
+}
+
+/** Set the refresh token in localStorage (opaque string, server-backed). */
+export function setRefreshToken(token: string): void {
+  const trimmed = token && token.trim() ? token.trim() : null
+  if (!trimmed) {
+    localStorage.removeItem(REFRESH_TOKEN_KEY)
+    notify()
+    return
+  }
+  localStorage.setItem(REFRESH_TOKEN_KEY, trimmed)
+  notify()
+}
+
 /** The auth account id (User.id), or null. */
 export function getId(): string | null {
   return snapshot?.userId ?? null
@@ -243,6 +263,7 @@ export function useSession(): Session | null {
 export function setSession(
   token: string,
   account: { id: number | string; role: Role; name?: string; profileId?: number | null },
+  refreshToken?: string,
 ): void {
   // Guard: don't store empty/whitespace tokens
   const trimmedToken = token && token.trim() ? token.trim() : null
@@ -260,6 +281,8 @@ export function setSession(
   else localStorage.removeItem(NAME_KEY)
   if (account.profileId != null) localStorage.setItem(PROFILE_KEY, String(account.profileId))
   else localStorage.removeItem(PROFILE_KEY)
+  // Store refresh token if provided
+  if (refreshToken) setRefreshToken(refreshToken)
   notify()
 }
 
