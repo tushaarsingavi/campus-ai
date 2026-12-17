@@ -79,6 +79,10 @@ export default function AdminPage() {
   const { data: dashboard = { stats: { totalStudents: 0, activeProjects: 0, completedProjects: 0, totalEvents: 0, pendingEventApprovals: 0, approvedEvents: 0, rejectedEvents: 0 }, recentStudents: [], recentProjects: [], recentEvents: [] }, isLoading: dashboardLoading } = useQuery<AdminDashboardData>({
     queryKey: ['admin-dashboard'],
     queryFn: () => api.get<AdminDashboardData>('/admin/dashboard'),
+    // Force refetch on every mount to ensure fresh data is loaded when
+    // navigating to /admin. This prevents showing stale cached data (0s)
+    // after login or page navigation.
+    refetchOnMount: 'always',
   })
 
   const invalidate = () => {

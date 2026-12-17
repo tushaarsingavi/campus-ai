@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../api/client'
 import { resetSession, setSession, useSession, ROLE_LABELS, type Role, triggerRevalidationAfterSignIn, ROLE_HOME } from '../utils/identity'
 import {
@@ -31,6 +32,7 @@ const SIGNUP_ROLES: { value: Role; label: string; icon: typeof GraduationCap; hi
 
 type Session = {
   token: string
+  refreshToken: string
   id: number
   email: string
   fullName: string
@@ -42,6 +44,7 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const session = useSession()
+  const queryClient = useQueryClient()
   const from = (location.state as { from?: string } | null)?.from
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
@@ -82,8 +85,24 @@ export default function LoginPage() {
         role: account.role as Role,
         name: account.fullName,
         profileId: account.profileId,
-      })
+      }, account.refreshToken)
       triggerRevalidationAfterSignIn()
+
+      // Invalidate admin dashboard cache and explicitly refetch when admin logs in
+      // so fresh data is fetched from the backend (invalidate only marks stale,
+      // but doesn't guarantee refetch on mount since refetchOnMount defaults to false).
+      if (account.role === 'admin') {
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
+        queryClient.invalidateQueries({ queryKey: ['admin-docs'] })
+        queryClient.invalidateQueries({ queryKey: ['admin-events'] })
+        queryClient.invalidateQueries({ queryKey: ['reports'] })
+        queryClient.invalidateQueries({ queryKey: ['report-stats'] })
+        // Explicitly refetch the admin-dashboard query and WAIT for it to complete
+        // before navigating. This ensures the fresh data is in the cache when
+        // AdminPage mounts, preventing the default zero values from being shown.
+        await queryClient.refetchQueries({ queryKey: ['admin-dashboard'] })
+      }
+
       const redirectTo = from ?? ROLE_HOME[account.role as Role]
       navigate(redirectTo, { replace: true })
     } catch (e) {
